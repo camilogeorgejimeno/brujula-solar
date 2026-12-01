@@ -25,7 +25,7 @@ button.on{border-color:var(--sun);color:var(--sun)}
 .stat{background:var(--panel);border-radius:10px;padding:9px 10px}
 .stat b{display:block;font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
 .stat span{color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.05em}
-.time{margin:6px 0 14px}
+.time{margin:4px 0 12px}
 .time .row{justify-content:space-between;color:var(--mut);font-size:13px}
 .time b{color:var(--fg);font-size:16px;font-variant-numeric:tabular-nums}
 input[type=range]{width:100%;accent-color:var(--sun);margin:8px 0 0}
@@ -81,6 +81,10 @@ details input[type=number]{width:90px;background:var(--panel);color:var(--fg);bo
     </svg>
   </div>
   <div id="msg"></div>
+  <div class="time">
+    <div class="row"><span id="tTitle">Hora</span><b id="tLabel">–</b></div>
+    <input id="slider" type="range" min="0" max="1439" step="1">
+  </div>
 
   <div class="row" style="margin-top:8px">
     <button id="btnCompass">Activar brújula</button>
@@ -124,10 +128,6 @@ details input[type=number]{width:90px;background:var(--panel);color:var(--fg);bo
       <div class="wsel"></div>
     </div>
     <button id="btnToday">Hoy</button>
-  </div>
-  <div class="time">
-    <div class="row"><span id="tTitle">Hora</span><b id="tLabel">–</b></div>
-    <input id="slider" type="range" min="0" max="1439" step="1">
   </div>
 
   <div class="legend" id="legend"></div>

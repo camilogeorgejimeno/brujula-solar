@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Brújula Solar</title>
 <style>
-:root{--bg:#0e0f13;--panel:#17181d;--fg:#ece8df;--mut:#8b8778;--line:#2a2b31;--sun:#ffb23f;--jun:#ff6b4a;--dec:#5aa9ff;--eq:#b6e36b;--today:#ffd27a;--gold:#ffa630;--blue:#4f6bd8}
+:root{--bg:#0e0f13;--panel:#17181d;--fg:#ece8df;--mut:#8b8778;--line:#2a2b31;--sun:#ffb23f;--jun:#ff6b4a;--dec:#5aa9ff;--eq:#b6e36b;--today:#ffd27a;--shadow:#ff8a1f}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
 main{max-width:520px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}
@@ -20,7 +20,7 @@ text{font-family:inherit}
 .row{display:flex;gap:8px;align-items:center}
 button{flex:1;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:11px 12px;font:inherit;font-size:14px}
 button.on{border-color:var(--sun);color:var(--sun)}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:12px 0}
 .stat{background:var(--panel);border-radius:10px;padding:9px 10px}
 .stat b{display:block;font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
 .stat span{color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.05em}
@@ -40,13 +40,18 @@ details input[type=number]{width:90px;background:var(--panel);color:var(--fg);bo
 .datebar{display:flex;gap:8px;align-items:center;margin:0 0 4px}
 .datebar input{flex:1;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:9px 10px;font:inherit;font-size:14px;color-scheme:dark}
 .datebar button{flex:0 0 auto;padding:9px 12px}
-h2{font-size:13px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin:4px 0 8px}
-.light{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 14px}
-.lt{background:var(--panel);border-radius:10px;padding:9px 11px;border-left:3px solid var(--c)}
-.lt span{color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.05em;display:block}
-.lt b{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
-.lt small{color:var(--mut);font-size:12px;display:block}
-#phase{font-size:12px;margin-left:6px;padding:2px 7px;border-radius:9px;color:#111}
+.locbox{background:var(--panel);border-radius:12px;padding:10px;margin:0 0 12px}
+.locbox .row{gap:8px}
+.locbox button{padding:9px 10px;font-size:13px;background:#1e2026}
+#locName{font-size:14px;margin:0 0 8px;display:flex;justify-content:space-between;gap:8px}
+#locName small{color:var(--mut);font-size:12px}
+#saveRow{display:none;gap:8px;margin-top:8px}
+#saveRow input{flex:1;min-width:0;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:9px 10px;font:inherit;font-size:14px}
+#saveRow button{flex:0 0 auto}
+.places{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:5px 6px 5px 11px;font-size:13px;color:var(--fg)}
+.chip.on{border-color:var(--sun);color:var(--sun)}
+.chip x{color:var(--mut);padding:0 5px;font-size:15px;line-height:1}
 #msg{color:var(--mut);font-size:12px;min-height:16px;text-align:center}
 </style>
 </head>
@@ -74,7 +79,21 @@ h2{font-size:13px;font-weight:600;color:var(--mut);text-transform:uppercase;lett
   <div class="stats">
     <div class="stat"><span>Azimut sol</span><b id="sAz">–</b></div>
     <div class="stat"><span>Altura sol</span><b id="sAlt">–</b></div>
+    <div class="stat" style="border-left:3px solid var(--shadow)"><span>Sombra hacia</span><b id="sShadow">–</b></div>
     <div class="stat"><span>Apuntas a</span><b id="sHead">–</b></div>
+  </div>
+
+  <div class="locbox">
+    <div id="locName"><span id="locLabel">–</span><small id="locAcc"></small></div>
+    <div class="row">
+      <button id="btnGps">📍 Detectar con GPS</button>
+      <button id="btnSave">Guardar ubicación</button>
+    </div>
+    <div class="row" id="saveRow">
+      <input id="saveName" placeholder="Nombre (ej. Estudio, Casa)" maxlength="30">
+      <button id="saveOk">Guardar</button>
+    </div>
+    <div class="places" id="places"></div>
   </div>
 
   <div class="datebar">
@@ -82,12 +101,9 @@ h2{font-size:13px;font-weight:600;color:var(--mut);text-transform:uppercase;lett
     <button id="btnToday">Hoy</button>
   </div>
   <div class="time">
-    <div class="row"><span id="tTitle">Hora</span><span><b id="tLabel">–</b><span id="phase"></span></span></div>
+    <div class="row"><span id="tTitle">Hora</span><b id="tLabel">–</b></div>
     <input id="slider" type="range" min="0" max="1439" step="1">
   </div>
-
-  <h2>Luz para fotografía</h2>
-  <div class="light" id="light"></div>
 
   <div class="legend" id="legend"></div>
 
@@ -208,36 +224,6 @@ function selectedDate(){
 }
 const isToday = d => d.toDateString() === new Date().toDateString();
 
-/* ---------- Horas dorada y azul ---------- */
-// Hora azul: sol entre −6° y −4°. Hora dorada: entre −4° y +6°.
-function crossings(pts, h){
-  const out = [];
-  for (let i = 1; i < pts.length; i++){
-    const a = pts[i-1], b = pts[i];
-    if ((a.alt < h) !== (b.alt < h)){
-      const f = (h - a.alt)/(b.alt - a.alt);
-      let daz = b.az - a.az; if (daz > 180) daz -= 360; if (daz < -180) daz += 360;
-      out.push({ up: a.alt < h, az: (a.az + f*daz + 360) % 360, date: new Date(a.date.getTime() + f*(b.date - a.date)) });
-    }
-  }
-  return out;
-}
-function lightTimes(pts){
-  const c = h => { const x = crossings(pts, h); return { up: x.find(e => e.up), dn: x.find(e => !e.up) }; };
-  const b = c(-6), m = c(-4), g = c(6);
-  return [
-    { name:'Hora azul', when:'mañana', color:'var(--blue)', a:b.up, b:m.up },
-    { name:'Hora dorada', when:'mañana', color:'var(--gold)', a:m.up, b:g.up },
-    { name:'Hora dorada', when:'tarde', color:'var(--gold)', a:g.dn, b:m.dn },
-    { name:'Hora azul', when:'tarde', color:'var(--blue)', a:m.dn, b:b.dn },
-  ];
-}
-function phaseOf(alt){
-  if (alt >= 6) return null;
-  if (alt >= -4) return { t:'hora dorada', c:'var(--gold)' };
-  if (alt >= -6) return { t:'hora azul', c:'var(--blue)' };
-  return null;
-}
 
 let cache = null;
 function draw(){
@@ -271,12 +257,15 @@ function draw(){
       s += `<circle cx="${x}" cy="${y}" r="${c.today ? 4 : 3}" fill="${c.color}"/>`;
     }
   }
-  // tramos de hora dorada (sol entre 0° y 6°) sobre el recorrido del día elegido
-  const td = cs.find(c => c.today);
-  let seg = [];
-  const flush = () => { if (seg.length > 1) s += `<path d="${pathD(seg)}" fill="none" stroke="var(--gold)" stroke-width="7" stroke-linecap="round" opacity=".55"/>`; seg = []; };
-  for (const p of td.pts){ if (p.alt >= 0 && p.alt <= 6.5) seg.push(p); else flush(); }
-  flush();
+  // sombra: hacia el lado opuesto al sol; el largo crece cuando el sol está bajo
+  if (sun.alt > 0){
+    const saz = (sun.az + 180) % 360, ratio = 1/Math.tan(sun.alt*RAD);
+    const L = Math.min(R - 6, 40 + 60*ratio);
+    const ex = L*Math.sin(saz*RAD), ey = -L*Math.cos(saz*RAD);
+    s += `<g transform="rotate(${saz} 0 0)">`;
+    s += `<line x1="0" y1="0" x2="0" y2="${-L}" stroke="var(--shadow)" stroke-width="4" stroke-linecap="round"/>`;
+    s += `<path d="M0,${-L-10} L-7,${-L+3} L7,${-L+3} Z" fill="var(--shadow)"/></g>`;
+  }
   // sol
   const [sx, sy] = proj(sun.az, sun.alt);
   if (sun.alt >= 0){
@@ -290,19 +279,16 @@ function draw(){
 
   $('sAz').textContent = `${Math.round(sun.az)}° ${card(sun.az)}`;
   $('sAlt').textContent = sun.alt < 0 ? 'bajo' : `${Math.round(sun.alt)}°`;
+  if (sun.alt > 0){
+    const r = 1/Math.tan(sun.alt*RAD), saz = (sun.az + 180) % 360;
+    $('sShadow').innerHTML = `${Math.round(saz)}° ${card(saz)} <small style="font-size:12px;color:var(--mut);font-weight:400">· ${r < 10 ? r.toFixed(1) : '>10'}× alto</small>`;
+  } else $('sShadow').textContent = 'sin sol';
   $('sHead').textContent = head == null ? '—' : `${Math.round(head)}° ${card(head)}`;
   $('tLabel').textContent = (state.live ? 'Ahora · ' : '') + fmtT(sel);
   $('tTitle').textContent = isToday(sel) ? 'Hora de hoy' : 'Hora · ' + sel.toLocaleDateString('es-CO', { weekday:'short', day:'numeric', month:'short', year:'numeric' });
-  const ph = phaseOf(sun.alt);
-  $('phase').textContent = ph ? ph.t : ''; $('phase').style.background = ph ? ph.c : 'none';
-  $('phase').style.color = ph && ph.t === 'hora azul' ? '#fff' : '#111';
   const iso = `${sel.getFullYear()}-${String(sel.getMonth()+1).padStart(2,'0')}-${String(sel.getDate()).padStart(2,'0')}`;
   if ($('date').value !== iso) $('date').value = iso;
   $('btnToday').classList.toggle('on', isToday(sel));
-  $('light').innerHTML = lightTimes(td.pts).map(l => `
-    <div class="lt" style="--c:${l.color}"><span>${l.name} · ${l.when}</span>
-      <b>${fmtT(l.a?.date)}–${fmtT(l.b?.date)}</b>
-      <small>sol hacia ${l.a && l.b ? card((l.a.az + l.b.az)/2) + ' · ' + fmtAz(l.a.az) : '—'}</small></div>`).join('');
   if (state.live) $('slider').value = sel.getHours()*60 + sel.getMinutes();
 
   const y0 = sel.getFullYear();
@@ -314,24 +300,70 @@ function draw(){
 }
 
 /* ---------- Ubicación ---------- */
-function setLoc(lat, lon, place){
-  state.lat = lat; state.lon = lon; state.place = place;
+const store = {
+  get(k, d){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e){ return d; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+};
+let places = store.get('bs.places', []);
+const coordTxt = (la, lo) => `${Math.abs(la).toFixed(4)}° ${la >= 0 ? 'N' : 'S'}, ${Math.abs(lo).toFixed(4)}° ${lo >= 0 ? 'E' : 'O'}`;
+const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function setLoc(lat, lon, name, acc){
+  state.lat = lat; state.lon = lon; state.place = name || '';
   $('lat').value = lat.toFixed(4); $('lon').value = lon.toFixed(4);
-  $('loc').textContent = place;
-  cache = null; draw();
+  $('loc').textContent = name || coordTxt(lat, lon);
+  $('locLabel').innerHTML = name ? `<b>${esc(name)}</b> <small>${coordTxt(lat, lon)}</small>` : coordTxt(lat, lon);
+  $('locAcc').textContent = acc ? `±${Math.round(acc)} m` : '';
+  store.set('bs.last', { lat, lon, name: name || '' });
+  renderPlaces(); cache = null; draw();
 }
-setLoc(state.lat, state.lon, state.place);
-if (navigator.geolocation){
+function renderPlaces(){
+  $('places').innerHTML = places.map((p, i) => {
+    const on = Math.abs(p.lat - state.lat) < 1e-4 && Math.abs(p.lon - state.lon) < 1e-4;
+    return `<span class="chip${on ? ' on' : ''}" data-i="${i}">${esc(p.name)}<x data-del="${i}" aria-label="Borrar">×</x></span>`;
+  }).join('');
+}
+$('places').addEventListener('click', e => {
+  const del = e.target.closest('[data-del]');
+  if (del){ places.splice(+del.dataset.del, 1); store.set('bs.places', places); renderPlaces(); return; }
+  const c = e.target.closest('.chip');
+  if (c){ const p = places[+c.dataset.i]; setLoc(p.lat, p.lon, p.name); }
+});
+function gps(){
+  if (!navigator.geolocation){ $('locAcc').textContent = 'GPS no disponible'; return; }
+  $('btnGps').textContent = '📍 Buscando…';
   navigator.geolocation.getCurrentPosition(
-    p => setLoc(p.coords.latitude, p.coords.longitude, `${p.coords.latitude.toFixed(3)}°, ${p.coords.longitude.toFixed(3)}°`),
-    () => { $('loc').textContent = 'Bogotá (sin permiso de ubicación)'; },
-    { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 }
+    p => { $('btnGps').textContent = '📍 Detectar con GPS'; setLoc(p.coords.latitude, p.coords.longitude, '', p.coords.accuracy); },
+    err => { $('btnGps').textContent = '📍 Detectar con GPS';
+             $('locAcc').textContent = err.code === 1 ? 'Sin permiso de ubicación' : 'No se pudo ubicar'; },
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
   );
 }
+$('btnGps').onclick = gps;
+$('btnSave').onclick = () => {
+  const r = $('saveRow'), open = r.style.display !== 'flex';
+  r.style.display = open ? 'flex' : 'none';
+  if (open){ $('saveName').value = state.place || ''; $('saveName').focus(); }
+};
+function savePlace(){
+  const name = $('saveName').value.trim(); if (!name) return;
+  places = places.filter(p => p.name.toLowerCase() !== name.toLowerCase());
+  places.push({ name, lat: state.lat, lon: state.lon });
+  store.set('bs.places', places);
+  $('saveRow').style.display = 'none';
+  setLoc(state.lat, state.lon, name);
+}
+$('saveOk').onclick = savePlace;
+$('saveName').addEventListener('keydown', e => { if (e.key === 'Enter') savePlace(); });
 ['lat','lon'].forEach(id => $(id).addEventListener('change', () => {
   const la = parseFloat($('lat').value), lo = parseFloat($('lon').value);
-  if (isFinite(la) && isFinite(lo)) setLoc(la, lo, `${la.toFixed(3)}°, ${lo.toFixed(3)}° (manual)`);
+  if (isFinite(la) && isFinite(lo)) setLoc(la, lo, '');
 }));
+
+// Al abrir: la última ubicación usada (o Bogotá) y luego el GPS
+const last = store.get('bs.last', null);
+if (last) setLoc(last.lat, last.lon, last.name); else setLoc(state.lat, state.lon, 'Bogotá');
+gps();
 
 /* ---------- Brújula ---------- */
 let smooth = null, gotAbs = false, frame = 0;

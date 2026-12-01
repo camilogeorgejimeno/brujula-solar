@@ -79,7 +79,7 @@ details input[type=number]{width:90px;background:var(--panel);color:var(--fg);bo
 
   <div class="row" style="margin-top:8px">
     <button id="btnCompass">Activar brújula</button>
-    <button id="btnLock" style="flex:0 0 auto" aria-label="Bloquear orientación">🔓 Bloquear</button>
+    <button id="btnLock" style="flex:0 0 auto" aria-label="Bloquear orientación" title="Bloquear orientación">🔓</button>
     <button id="btnNow" class="on">Ahora</button>
   </div>
 
@@ -276,13 +276,18 @@ function draw(){
       s += `<circle cx="${x}" cy="${y}" r="${c.today ? 4 : 3}" fill="${c.color}"/>`;
     }
   }
-  // sombra: línea que cruza todo el círculo en la dirección de las sombras, con flecha en ambos extremos
+  // sombra: línea que cruza el círculo y sobresale, con flecha en ambos extremos y rótulo
   if (sun.alt > 0){
-    const saz = (sun.az + 180) % 360, L = R - 12;
+    const saz = (sun.az + 180) % 360, L = R + 16;
     s += `<g transform="rotate(${saz} 0 0)">`;
     s += `<line x1="0" y1="${L}" x2="0" y2="${-L}" stroke="var(--shadow)" stroke-width="4" stroke-linecap="round"/>`;
-    s += `<path d="M0,${-L-12} L-8,${-L+3} L8,${-L+3} Z" fill="var(--shadow)"/>`;
-    s += `<path d="M0,${L+12} L-8,${L-3} L8,${L-3} Z" fill="var(--shadow)"/></g>`;
+    s += `<path d="M0,${-L-13} L-8,${-L+3} L8,${-L+3} Z" fill="var(--shadow)"/>`;
+    s += `<path d="M0,${L+13} L-8,${L-3} L8,${L-3} Z" fill="var(--shadow)"/>`;
+    // rótulo a lo largo de la línea, del lado de la sombra, siempre legible
+    const screenAng = ((saz + rot) % 360 + 360) % 360;      // ángulo en pantalla
+    const flip = screenAng > 180;
+    const ty = -(R*0.55);
+    s += `<text x="${flip ? 13 : -13}" y="${ty}" transform="rotate(${flip ? 90 : -90} ${flip ? 13 : -13} ${ty})" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="600" fill="var(--shadow)" letter-spacing=".04em">sentido de la sombra</text></g>`;
   }
   // sol
   const [sx, sy] = proj(sun.az, sun.alt);
@@ -495,7 +500,7 @@ $('sky').addEventListener('click', () => {
 $('btnLock').onclick = () => {
   state.locked = !state.locked;
   $('btnLock').classList.toggle('on', state.locked);
-  $('btnLock').textContent = state.locked ? '🔒 Bloqueada' : '🔓 Bloquear';
+  $('btnLock').textContent = state.locked ? '🔒' : '🔓';
   $('msg').textContent = state.locked
     ? (state.heading == null ? 'Bloqueada con el norte arriba.' : `Bloqueada apuntando a ${Math.round(state.heading)}° ${card(state.heading)}.`)
     : (state.heading == null ? '' : 'La brújula vuelve a girar con el teléfono.');

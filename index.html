@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Brújula Solar</title>
 <style>
-:root{--bg:#0e0f13;--panel:#17181d;--fg:#ece8df;--mut:#8b8778;--line:#2a2b31;--sun:#ffb23f;--jun:#ff6b4a;--dec:#5aa9ff;--eq:#b6e36b;--today:#ffd27a;--shadow:#ff8a1f}
+:root{--bg:#0e0f13;--panel:#17181d;--fg:#ece8df;--mut:#8b8778;--line:#2a2b31;--sun:#ffb23f;--jun:#ff6b4a;--dec:#5aa9ff;--eq:#b6e36b;--today:#ffd27a;--shadow:#ff8a1f;--mark:#ff3344}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
 main{max-width:520px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}
@@ -15,7 +15,7 @@ header{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 h1{font-size:19px;font-weight:600;margin:0;letter-spacing:.02em}
 #loc{color:var(--mut);font-size:12px;text-align:right}
 .dialwrap{position:relative;width:100%;aspect-ratio:1;margin:10px 0 4px}
-svg{width:100%;height:100%;display:block;overflow:visible}
+svg{width:100%;height:100%;display:block;overflow:visible;touch-action:none;cursor:crosshair}
 text{font-family:inherit}
 .row{display:flex;gap:8px;align-items:center}
 button{flex:1;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:11px 12px;font:inherit;font-size:14px}
@@ -63,7 +63,7 @@ details input[type=number]{width:90px;background:var(--panel);color:var(--fg);bo
   </header>
 
   <div class="dialwrap">
-    <svg viewBox="-200 -200 400 400" aria-label="Mapa del cielo">
+    <svg id="sky" viewBox="-200 -200 400 400" aria-label="Mapa del cielo">
       <g id="dial"></g>
       <!-- indicador fijo: hacia dónde apunta el teléfono -->
       <path d="M0,-196 L-9,-180 L9,-180 Z" fill="var(--fg)"/>
@@ -278,6 +278,21 @@ function draw(){
   } else {
     s += `<circle cx="${sx}" cy="${sy}" r="7" fill="none" stroke="var(--sun)" stroke-width="2" stroke-dasharray="2 2"/>`;
   }
+  // marca del usuario: ángulo desde el norte
+  if (state.mark != null){
+    const m = state.mark, rr = 46, big = m > 180 ? 1 : 0;
+    const off = m <= 180 ? m : 360 - m;              // cuánto se aleja del norte
+    const sweep = m <= 180 ? 1 : 0, la = 0;
+    const ax = rr*Math.sin(m*RAD), ay = -rr*Math.cos(m*RAD);
+    s += `<path d="M0,${-rr} A${rr},${rr} 0 ${la} ${sweep} ${ax.toFixed(1)},${ay.toFixed(1)}" fill="none" stroke="var(--mark)" stroke-width="3"/>`;
+    s += `<line x1="0" y1="0" x2="0" y2="${-R}" stroke="var(--mark)" stroke-width="1.5" stroke-dasharray="4 3" opacity=".7"/>`;
+    s += `<line x1="0" y1="0" x2="${(R*Math.sin(m*RAD)).toFixed(1)}" y2="${(-R*Math.cos(m*RAD)).toFixed(1)}" stroke="var(--mark)" stroke-width="3" stroke-linecap="round"/>`;
+    s += `<circle cx="${(R*Math.sin(m*RAD)).toFixed(1)}" cy="${(-R*Math.cos(m*RAD)).toFixed(1)}" r="5" fill="var(--mark)"/>`;
+    const half = m <= 180 ? m/2 : m + off/2, lr = rr + 18;
+    const lx = lr*Math.sin(half*RAD), ly = -lr*Math.cos(half*RAD);
+    s += `<g transform="rotate(${-rot} ${lx.toFixed(1)} ${ly.toFixed(1)})"><rect x="${(lx-19).toFixed(1)}" y="${(ly-10).toFixed(1)}" width="38" height="20" rx="6" fill="var(--mark)"/>`;
+    s += `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="700" fill="#fff">${Math.round(off)}°</text></g>`;
+  }
   s += `<circle r="3" fill="var(--fg)"/></g>`;
   $('dial').innerHTML = s;
 
@@ -397,6 +412,27 @@ $('btnCompass').onclick = async () => {
     setTimeout(() => { if (state.heading == null) $('msg').textContent = 'Este dispositivo no tiene brújula: el mapa queda con el norte arriba.'; }, 2500);
   } catch(err){ $('msg').textContent = 'No se pudo activar la brújula.'; }
 };
+
+/* ---------- Marca con el dedo ---------- */
+function markFrom(ev){
+  const svg = $('sky'), pt = svg.createSVGPoint();
+  pt.x = ev.clientX; pt.y = ev.clientY;
+  const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+  if (Math.hypot(p.x, p.y) < 22) return 'clear';
+  const screenAz = (Math.atan2(p.x, -p.y)*DEG + 360) % 360;
+  return (screenAz + (state.heading || 0)) % 360;     // pasa de pantalla a mapa (norte real)
+}
+function setMark(v){
+  if (v === 'clear'){ state.mark = null; $('msg').textContent = ''; draw(); return; }
+  state.mark = v;
+  const off = v <= 180 ? v : 360 - v;
+  $('msg').innerHTML = `<span style="color:var(--mark)">● ${Math.round(off)}° al ${v <= 180 ? 'este' : 'oeste'} del norte · rumbo ${Math.round(v)}° ${card(v)}</span> · toca el centro para borrar`;
+  draw();
+}
+let dragging = false;
+$('sky').addEventListener('pointerdown', e => { dragging = true; $('sky').setPointerCapture(e.pointerId); setMark(markFrom(e)); });
+$('sky').addEventListener('pointermove', e => { if (dragging){ const v = markFrom(e); if (v !== 'clear') setMark(v); } });
+['pointerup','pointercancel'].forEach(t => $('sky').addEventListener(t, () => dragging = false));
 
 /* ---------- Bloqueo: congela el giro del mapa ---------- */
 $('btnLock').onclick = () => {

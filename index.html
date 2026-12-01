@@ -261,14 +261,13 @@ function draw(){
       s += `<circle cx="${x}" cy="${y}" r="${c.today ? 4 : 3}" fill="${c.color}"/>`;
     }
   }
-  // sombra: hacia el lado opuesto al sol; el largo crece cuando el sol está bajo
+  // sombra: línea que cruza todo el círculo en la dirección de las sombras, con flecha en ambos extremos
   if (sun.alt > 0){
-    const saz = (sun.az + 180) % 360, ratio = 1/Math.tan(sun.alt*RAD);
-    const L = Math.min(R - 6, 40 + 60*ratio);
-    const ex = L*Math.sin(saz*RAD), ey = -L*Math.cos(saz*RAD);
+    const saz = (sun.az + 180) % 360, L = R - 12;
     s += `<g transform="rotate(${saz} 0 0)">`;
-    s += `<line x1="0" y1="0" x2="0" y2="${-L}" stroke="var(--shadow)" stroke-width="4" stroke-linecap="round"/>`;
-    s += `<path d="M0,${-L-10} L-7,${-L+3} L7,${-L+3} Z" fill="var(--shadow)"/></g>`;
+    s += `<line x1="0" y1="${L}" x2="0" y2="${-L}" stroke="var(--shadow)" stroke-width="4" stroke-linecap="round"/>`;
+    s += `<path d="M0,${-L-12} L-8,${-L+3} L8,${-L+3} Z" fill="var(--shadow)"/>`;
+    s += `<path d="M0,${L+12} L-8,${L-3} L8,${L-3} Z" fill="var(--shadow)"/></g>`;
   }
   // sol
   const [sx, sy] = proj(sun.az, sun.alt);
@@ -397,17 +396,29 @@ function onOrient(e, absolute){
   state.heading = smooth;
   if (!frame) frame = requestAnimationFrame(() => { frame = 0; draw(); });
 }
+const onAbs = e => onOrient(e, true), onRel = e => onOrient(e, false);
+let compassOn = false, asking = false;
 $('btnCompass').onclick = async () => {
+  if (compassOn){
+    window.removeEventListener('deviceorientationabsolute', onAbs);
+    window.removeEventListener('deviceorientation', onRel);
+    compassOn = false; state.heading = null; smooth = null; gotAbs = false;
+    $('btnCompass').classList.remove('on'); $('btnCompass').textContent = 'Activar brújula';
+    $('msg').textContent = 'Brújula apagada: el mapa queda con el norte arriba.';
+    draw(); return;
+  }
   try {
     if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function'){
-      const r = await DeviceOrientationEvent.requestPermission();
+      if (asking) return; asking = true;
+      const r = await DeviceOrientationEvent.requestPermission().finally(() => asking = false);
       if (r !== 'granted'){ $('msg').textContent = 'Permiso de brújula denegado.'; return; }
     }
-    window.addEventListener('deviceorientationabsolute', e => onOrient(e, true));
-    window.addEventListener('deviceorientation', e => onOrient(e, false));
+    window.addEventListener('deviceorientationabsolute', onAbs);
+    window.addEventListener('deviceorientation', onRel);
+    compassOn = true;
     $('btnCompass').classList.add('on'); $('btnCompass').textContent = 'Brújula activa';
     $('msg').textContent = 'Sostén el teléfono plano. El triángulo de arriba es hacia donde apuntas.';
-    setTimeout(() => { if (state.heading == null) $('msg').textContent = 'Este dispositivo no tiene brújula: el mapa queda con el norte arriba.'; }, 2500);
+    setTimeout(() => { if (compassOn && state.heading == null) $('msg').textContent = 'Este dispositivo no tiene brújula: el mapa queda con el norte arriba.'; }, 2500);
   } catch(err){ $('msg').textContent = 'No se pudo activar la brújula.'; }
 };
 

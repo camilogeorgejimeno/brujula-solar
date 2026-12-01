@@ -12,6 +12,6 @@ El mapa es una vista del cielo desde arriba: el borde es el horizonte y el centr
 Notas: la brújula del teléfono marca el norte magnético, y el valor de declinación en *Ajustes* lo corrige al norte verdadero (−7.5° en Bogotá). Para la posición del sol uso una fórmula aproximada, con error de menos de 1°.
 
 **Novedades:**
-- Línea anaranjada: hacia dónde caen las sombras. Más larga cuando el sol está bajo; el dato "× alto" dice cuántas veces la altura de un objeto mide su sombra.
+- Línea anaranjada que cruza el círculo, con flecha en ambos extremos: el eje en que caen las sombras. El dato "× alto" dice cuántas veces la altura de un objeto mide su sombra.
 - Ubicación por GPS al abrir (o con el botón), y lugares guardados en el teléfono para volver a ellos con un toque.
 - Selector de fecha, y fechas y horas de equinoccios y solsticios calculadas para el año elegido (margen de unos 15 minutos).

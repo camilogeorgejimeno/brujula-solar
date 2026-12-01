@@ -96,8 +96,11 @@ details input[type=number]{width:90px;background:var(--panel);color:var(--fg);bo
     <div class="places" id="places"></div>
   </div>
 
+  <div class="time" style="margin:0 0 2px"><div class="row"><span>Fecha (pasada o futura)</span></div></div>
   <div class="datebar">
+    <button id="dPrev" aria-label="Día anterior">‹</button>
     <input id="date" type="date" aria-label="Fecha">
+    <button id="dNext" aria-label="Día siguiente">›</button>
     <button id="btnToday">Hoy</button>
   </div>
   <div class="time">
@@ -294,7 +297,7 @@ function draw(){
   const y0 = sel.getFullYear();
   $('legend').innerHTML = cs.slice().reverse().map(c => `
     <div class="lg"><i style="background:${c.color}"></i>
-      <div>${c.name} <span style="color:var(--mut);font-size:12px">${c.today ? '' : y0}</span><small>${c.sub || fmtD(c.date)}</small><small>sol ${fmtT(c.rise?.date)}–${fmtT(c.set?.date)}</small></div>
+      <div>${c.name} <span style="color:var(--mut);font-size:12px">${c.today ? '' : y0}</span><small>${c.sub || fmtD(c.date) + (c.date.getFullYear() !== new Date().getFullYear() ? ' ' + c.date.getFullYear() : '')}</small><small>sol ${fmtT(c.rise?.date)}–${fmtT(c.set?.date)}</small></div>
       <div class="az">sale ${fmtAz(c.rise?.az)}<br>se pone ${fmtAz(c.set?.az)}</div>
     </div>`).join('');
 }
@@ -409,6 +412,16 @@ $('date').addEventListener('change', e => {
   state.live = false; $('btnNow').classList.remove('on');
   $('slider').value = state.minutes; draw();
 });
+function pickDate(dt){
+  const now = new Date();
+  state.day = { y: dt.getFullYear(), m: dt.getMonth(), d: dt.getDate() };
+  if (state.live) state.minutes = now.getHours()*60 + now.getMinutes();
+  state.live = false; $('btnNow').classList.remove('on');
+  $('slider').value = state.minutes; draw();
+}
+const shiftDay = n => { const d = selectedDate(); d.setDate(d.getDate() + n); pickDate(d); };
+$('dPrev').onclick = () => shiftDay(-1);
+$('dNext').onclick = () => shiftDay(1);
 $('btnToday').onclick = () => { state.day = null; draw(); };
 $('decl').addEventListener('change', draw);
 setInterval(() => { if (state.live) draw(); }, 30000);

@@ -37,17 +37,6 @@ button.on{border-color:var(--sun);color:var(--sun)}
 .time .row{justify-content:space-between;color:var(--mut);font-size:13px}
 .time b{color:var(--fg);font-size:16px;font-variant-numeric:tabular-nums}
 input[type=range]{width:100%;accent-color:var(--sun);margin:8px 0 0}
-.legend{display:grid;gap:6px;margin:0 0 14px}
-.lg{display:grid;grid-template-columns:14px 1fr auto;gap:10px;align-items:center;background:var(--panel);border-radius:10px;padding:9px 12px;font-size:14px}
-.lg i{width:14px;height:4px;border-radius:2px;display:block}
-.lg small{color:var(--mut);font-size:12px;display:block}
-.lg .az{color:var(--mut);font-size:12px;text-align:right;font-variant-numeric:tabular-nums}
-details{color:var(--mut);font-size:13px}
-details summary{cursor:pointer;padding:6px 0}
-details label{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:6px 0}
-details input[type=number]{width:90px;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit}
-.datebar{display:flex;gap:8px;align-items:center;margin:0 0 4px}
-.datebar button{flex:0 0 auto;padding:9px 12px;align-self:center}
 .wheels{--h:34px;flex:1;position:relative;display:grid;grid-template-columns:1fr 1.5fr 1.3fr;background:var(--panel);border:1px solid var(--line);border-radius:12px;height:calc(var(--h)*5);overflow:hidden}
 .wheel{overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:calc(var(--h)*2) 0;overscroll-behavior:contain;
   -webkit-mask-image:linear-gradient(transparent,#000 35%,#000 65%,transparent);mask-image:linear-gradient(transparent,#000 35%,#000 65%,transparent)}
@@ -124,39 +113,19 @@ details input[type=number]{width:90px;background:var(--panel);color:var(--fg);bo
     <div class="row">
       <button id="btnGps">📍 Detectar con GPS</button>
     </div>
+    <div id="gpsHelp"></div>
     <div class="wheels cwheel" aria-label="Ciudad">
       <div class="wheel" id="wC"></div>
       <div class="wsel"></div>
     </div>
-    <div id="gpsHelp"></div>
   </div>
 
-  <div class="time" style="margin:0 0 2px"><div class="row"><span>Fecha (pasada o futura)</span></div></div>
-  <div class="datebar">
-    <div class="wheels" aria-label="Fecha">
-      <div class="wheel" id="wD" aria-label="Día"></div>
-      <div class="wheel" id="wM" aria-label="Mes"></div>
-      <div class="wheel" id="wY" aria-label="Año"></div>
-      <div class="wsel"></div>
-    </div>
-    <button id="btnToday">Hoy</button>
-  </div>
-
-  <div class="legend" id="legend"></div>
-
-  <details>
-    <summary>Ajustes</summary>
-    <label>Declinación magnética (°, este +)
-      <input id="decl" type="number" step="0.1" value="-7.5"></label>
-    <label>Latitud <input id="lat" type="number" step="0.0001"></label>
-    <label>Longitud <input id="lon" type="number" step="0.0001"></label>
-    <p>La brújula del teléfono marca el norte magnético; la declinación lo corrige al norte verdadero. En Bogotá es ≈ −7.5°.</p>
-  </details>
 </main>
 
 <script>
 const RAD = Math.PI/180, DEG = 180/Math.PI, R = 165;
 const $ = id => document.getElementById(id);
+const DECL = -7.5;   // declinación magnética (Colombia ≈ −7.5°): pasa del norte magnético al verdadero
 const state = { lat: 4.711, lon: -74.072, place: 'Bogotá (por defecto)', heading: null, live: true, minutes: 0, day: null };
 
 /* ---------- Posición del sol (algoritmo aproximado, error < 1°) ---------- */
@@ -362,17 +331,10 @@ function draw(){
   $('sHead').textContent = head == null ? '—' : `${Math.round(head)}° ${card(head)}${!compassOn && head != null ? ' 🔒' : ''}`;
   $('tLabel').textContent = (state.live ? 'Ahora · ' : '') + fmtT(sel);
   $('tTitle').textContent = 'Hora del día';
-  if (window.wheelsReady) syncWheels(sel);
   if (window.miniReady) syncMini(sel);
-  $('btnToday').classList.toggle('on', isToday(sel));
   if (state.live) $('slider').value = sel.getHours()*60 + sel.getMinutes();
 
-  const y0 = sel.getFullYear();
-  $('legend').innerHTML = cs.slice().reverse().map(c => `
-    <div class="lg"><i style="background:${c.color}"></i>
-      <div>${c.name} <span style="color:var(--mut);font-size:12px">${c.today ? '' : y0}</span><small>${c.sub || fmtD(c.date) + (c.date.getFullYear() !== new Date().getFullYear() ? ' ' + c.date.getFullYear() : '')}</small><small>sol ${fmtT(c.rise?.date)}–${fmtT(c.set?.date)}</small></div>
-      <div class="az">sale ${fmtAz(c.rise?.az)}<br>se pone ${fmtAz(c.set?.az)}</div>
-    </div>`).join('');
+
 }
 
 /* ---------- Ubicación ---------- */
@@ -392,7 +354,6 @@ const dms = (v, pos, neg) => {
 function setLoc(info){
   const { lat, lon } = info;
   state.lat = lat; state.lon = lon; state.place = info.name || ''; state.info = info;
-  $('lat').value = lat.toFixed(4); $('lon').value = lon.toFixed(4);
   const title = info.name || info.addr || 'Buscando el lugar…';
   $('loc').textContent = info.name || info.addr || coordTxt(lat, lon);
   $('locTitle').textContent = title;
@@ -469,10 +430,6 @@ function gps(retry){
   );
 }
 $('btnGps').onclick = () => gps();
-['lat','lon'].forEach(id => $(id).addEventListener('change', () => {
-  const la = parseFloat($('lat').value), lo = parseFloat($('lon').value);
-  if (isFinite(la) && isFinite(lo)) setLoc({ lat: la, lon: lo });
-}));
 
 // Al abrir: la última ubicación usada (o Bogotá) y luego el GPS
 const last = store.get('bs.last', null);
@@ -488,7 +445,7 @@ function onOrient(e, absolute){
   if (h == null || !compassOn) return;
   if (absolute) gotAbs = true; else if (gotAbs) return;
   const so = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
-  h = (h + so + parseFloat($('decl').value || 0) + 720) % 360;
+  h = (h + so + DECL + 720) % 360;
   if (smooth == null) smooth = h;
   else { let d = h - smooth; if (d > 180) d -= 360; if (d < -180) d += 360; smooth = (smooth + d*0.25 + 360) % 360; }
   state.heading = smooth;
@@ -546,56 +503,11 @@ function pickDate(dt){
   $('slider').value = state.minutes; draw();
 }
 
-/* ---------- Dial de fecha: día · mes · año ---------- */
-const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
-const Y0 = new Date().getFullYear() - 100, Y1 = new Date().getFullYear() + 100;
-const wheels = { d: $('wD'), m: $('wM'), y: $('wY') };
-const itemH = () => wheels.d.firstElementChild ? wheels.d.firstElementChild.offsetHeight : 34;
+/* ---------- Utilidades de las ruedas ---------- */
 const daysIn = (y, m) => new Date(y, m + 1, 0).getDate();
 function fill(el, labels){ el.innerHTML = labels.map((t, i) => `<div data-i="${i}">${t}</div>`).join(''); }
-fill(wheels.m, MESES);
-fill(wheels.y, Array.from({ length: Y1 - Y0 + 1 }, (_, i) => Y0 + i));
-let daysLen = 0;
-function fillDays(n){ if (n !== daysLen){ fill(wheels.d, Array.from({ length: n }, (_, i) => i + 1)); daysLen = n; } }
-fillDays(31);
-
-const busy = { d: false, m: false, y: false };      // el usuario está girando esa rueda
-let quietUntil = 0;                                  // ignora los scroll que hace el programa
+const itemH = () => { const f = $('wC').firstElementChild; return f ? f.offsetHeight : 34; };
 const idxOf = el => Math.round(el.scrollTop / itemH());
-function setIdx(el, i){
-  const top = i * itemH();
-  if (Math.abs(el.scrollTop - top) > 1){ quietUntil = Date.now() + 250; el.scrollTop = top; }
-}
-function syncWheels(d){
-  if (busy.d || busy.m || busy.y) return;
-  fillDays(daysIn(d.getFullYear(), d.getMonth()));
-  setIdx(wheels.d, d.getDate() - 1);
-  setIdx(wheels.m, d.getMonth());
-  setIdx(wheels.y, d.getFullYear() - Y0);
-}
-function readWheels(){
-  const y = Y0 + Math.min(idxOf(wheels.y), Y1 - Y0), m = Math.min(idxOf(wheels.m), 11);
-  const nd = daysIn(y, m);
-  const d = Math.min(idxOf(wheels.d) + 1, nd);
-  return new Date(y, m, d);
-}
-for (const [k, el] of Object.entries(wheels)){
-  let t = 0;
-  el.addEventListener('scroll', () => {
-    if (Date.now() < quietUntil) return;
-    busy[k] = true; clearTimeout(t);
-    t = setTimeout(() => {
-      busy[k] = false;
-      const dt = readWheels();
-      const cur = selectedDate();
-      if (dt.toDateString() !== cur.toDateString()) pickDate(dt); else syncWheels(cur);
-    }, 140);
-  }, { passive: true });
-  // tocar un valor lo centra
-  el.addEventListener('click', e => { const it = e.target.closest('[data-i]'); if (it) el.scrollTo({ top: +it.dataset.i * itemH(), behavior: 'smooth' }); });
-}
-window.wheelsReady = true;
-syncWheels(selectedDate());
 
 /* ---------- Dial de ciudades ---------- */
 const CIUDADES = [
@@ -686,8 +598,6 @@ syncMini(selectedDate());
 
 window.cityReady = true;
 syncCity();
-$('btnToday').onclick = () => { state.day = null; draw(); };
-$('decl').addEventListener('change', draw);
 setInterval(() => { if (state.live) draw(); }, 30000);
 </script>
 </body>

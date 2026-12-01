@@ -15,15 +15,15 @@ main{max-width:520px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16
 header{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 h1{font-size:18px;font-weight:600;margin:0;letter-spacing:.02em}
 #loc{color:var(--mut);font-size:12px;text-align:right}
-.dialrow{display:grid;grid-template-columns:46px 1fr 46px;gap:6px;align-items:center;margin:10px 0 4px}
+.dialrow{display:grid;grid-template-columns:24px 1fr 24px;gap:2px;align-items:center;margin:10px 0 4px}
 .dialwrap{position:relative;width:100%;aspect-ratio:1}
 .mini{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px}
-.mini .mw{--mh:30px;position:relative;width:46px;height:calc(var(--mh)*7);background:var(--panel);border:1px solid var(--line);border-radius:23px;overflow:hidden}
-.mini .wheel{height:100%;padding:calc(var(--mh)*3) 0}
-.mini .wheel div{height:var(--mh);line-height:var(--mh);font-size:11px;color:var(--mut);white-space:nowrap}
-.mini .wheel div.c{color:var(--sun);font-weight:700;font-size:12px}
-.mini .wsel{left:3px;right:3px;top:calc(var(--mh)*3);height:var(--mh);border-radius:15px}
-.mini > span{font-size:10px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
+.mini .mw{--mh:26px;position:relative;width:24px;height:calc(var(--mh)*9);background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.mini .wheel{height:100%;padding:calc(var(--mh)*4) 0}
+.mini .wheel div{height:var(--mh);line-height:var(--mh);font-size:10px;color:var(--mut);white-space:nowrap;text-align:center;padding:0;letter-spacing:-.02em}
+.mini .wheel div.c{color:var(--sun);font-weight:700;font-size:11px}
+.mini .wsel{left:1px;right:1px;top:calc(var(--mh)*4);height:var(--mh);border-radius:10px}
+.mini > span{font-size:8px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
 svg{width:100%;height:100%;display:block;overflow:visible;cursor:pointer}
 text{font-family:inherit}
 .row{display:flex;gap:8px;align-items:center}
@@ -74,7 +74,7 @@ input[type=range]{width:100%;accent-color:var(--sun);margin:8px 0 0}
   </header>
 
   <div class="dialrow">
-  <div class="mini"><span>Días</span><div class="mw"><div class="wheel" id="mW"></div><div class="wsel"></div></div></div>
+  <div class="mini"><span>Día</span><div class="mw"><div class="wheel" id="mW"></div><div class="wsel"></div></div></div>
   <div class="dialwrap">
     <svg id="sky" viewBox="-200 -200 400 400" aria-label="Mapa del cielo">
       <g id="dial"></g>
@@ -82,7 +82,7 @@ input[type=range]{width:100%;accent-color:var(--sun);margin:8px 0 0}
       <path d="M0,-196 L-9,-180 L9,-180 Z" fill="var(--fg)"/>
     </svg>
   </div>
-  <div class="mini"><span>Meses</span><div class="mw"><div class="wheel" id="mM"></div><div class="wsel"></div></div></div>
+  <div class="mini"><span>Mes</span><div class="mw"><div class="wheel" id="mM"></div><div class="wsel"></div></div></div>
   </div>
   <div id="msg"></div>
   <div class="time">
@@ -587,7 +587,7 @@ const ym = o => { const t = mBase.getFullYear()*12 + mBase.getMonth() + o; retur
 function shifted(){ const [y, m] = ym(offM); return new Date(y, m, Math.min(mDay, daysIn(y, m))); }
 function renderMini(){
   const [y, m] = ym(offM), n = daysIn(y, m), d = Math.min(mDay, n);
-  mini.w.innerHTML = Array.from({ length: n }, (_, i) => `<div data-i="${i}"${i + 1 === d ? ' class="c"' : ''}>${i + 1} ${MES3[m]}</div>`).join('');
+  mini.w.innerHTML = Array.from({ length: n }, (_, i) => `<div data-i="${i}"${i + 1 === d ? ' class="c"' : ''}>${i + 1}</div>`).join('');
   mini.m.innerHTML = Array.from({ length: 2*NM + 1 }, (_, i) => { const [, mm] = ym(i - NM);
     return `<div data-i="${i}"${i - NM === offM ? ' class="c"' : ''}>${MES3[mm]}</div>`; }).join('');
 }

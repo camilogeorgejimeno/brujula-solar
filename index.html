@@ -94,7 +94,7 @@ details input[type=number]{width:90px;background:var(--panel);color:var(--fg);bo
   </div>
   <div id="msg"></div>
   <div class="time">
-    <div class="row"><span id="tTitle">Hora</span><b id="tLabel">–</b></div>
+    <div class="row"><span id="tTitle">Hora del día</span><b id="tLabel">–</b></div>
     <input id="slider" type="range" min="0" max="1439" step="1">
   </div>
 
@@ -361,7 +361,7 @@ function draw(){
   } else $('sShadow').textContent = 'sin sol';
   $('sHead').textContent = head == null ? '—' : `${Math.round(head)}° ${card(head)}${!compassOn && head != null ? ' 🔒' : ''}`;
   $('tLabel').textContent = (state.live ? 'Ahora · ' : '') + fmtT(sel);
-  $('tTitle').textContent = isToday(sel) ? 'Hora de hoy' : 'Hora · ' + sel.toLocaleDateString('es-CO', { weekday:'short', day:'numeric', month:'short', year:'numeric' });
+  $('tTitle').textContent = 'Hora del día';
   if (window.wheelsReady) syncWheels(sel);
   if (window.miniReady) syncMini(sel);
   $('btnToday').classList.toggle('on', isToday(sel));

@@ -51,13 +51,10 @@ details input[type=number]{width:90px;background:var(--panel);color:var(--fg);bo
 .locgrid span{display:block;color:var(--mut);font-size:10px;text-transform:uppercase;letter-spacing:.05em}
 .locgrid b{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
 #locAcc{color:var(--mut);font-size:12px;margin-top:4px}
-#saveRow{display:none;gap:8px;margin-top:8px}
-#saveRow input{flex:1;min-width:0;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:9px 10px;font:inherit;font-size:14px}
-#saveRow button{flex:0 0 auto}
-.places{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.chip{display:inline-flex;align-items:center;gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:5px 6px 5px 11px;font-size:13px;color:var(--fg)}
-.chip.on{border-color:var(--sun);color:var(--sun)}
-.chip x{color:var(--mut);padding:0 5px;font-size:15px;line-height:1}
+#gpsHelp{display:none;margin-top:8px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;color:var(--fg)}
+#gpsHelp ol{margin:6px 0 0;padding-left:18px}
+#gpsHelp li{margin:4px 0}
+#gpsHelp b{color:var(--sun)}
 #msg{color:var(--mut);font-size:12px;min-height:16px;text-align:center}
 </style>
 </head>
@@ -102,13 +99,8 @@ details input[type=number]{width:90px;background:var(--panel);color:var(--fg);bo
     </div>
     <div class="row">
       <button id="btnGps">📍 Detectar con GPS</button>
-      <button id="btnSave">Guardar ubicación</button>
     </div>
-    <div class="row" id="saveRow">
-      <input id="saveName" placeholder="Nombre (ej. Estudio, Casa)" maxlength="30">
-      <button id="saveOk">Guardar</button>
-    </div>
-    <div class="places" id="places"></div>
+    <div id="gpsHelp"></div>
   </div>
 
   <div class="time" style="margin:0 0 2px"><div class="row"><span>Fecha (pasada o futura)</span></div></div>
@@ -349,7 +341,6 @@ const store = {
   get(k, d){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e){ return d; } },
   set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
 };
-let places = store.get('bs.places', []);
 const coordTxt = (la, lo) => `${Math.abs(la).toFixed(4)}° ${la >= 0 ? 'N' : 'S'}, ${Math.abs(lo).toFixed(4)}° ${lo >= 0 ? 'E' : 'O'}`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -373,7 +364,7 @@ function setLoc(info){
   $('locPrec').textContent = info.acc ? `±${Math.round(info.acc)} m` : '—';
   $('locAcc').textContent = '';
   store.set('bs.last', info);
-  renderPlaces(); cache = null; draw();
+  cache = null; draw();
   enrich(info);
 }
 // Completa nombre del lugar (OpenStreetMap) y altura del terreno (Open-Meteo) si faltan
@@ -395,53 +386,49 @@ async function enrich(info){
   if (!tasks.length) return;
   await Promise.all(tasks);
   if (enrichKey !== key) return;                    // ya cambió de lugar
-  const p = places.find(p => Math.abs(p.lat - info.lat) < 1e-5 && Math.abs(p.lon - info.lon) < 1e-5);
-  if (p){ p.addr = p.addr || info.addr; if (p.alt == null){ p.alt = info.alt; p.altSrc = info.altSrc; } store.set('bs.places', places); }
   if (!info.addr && !info.name) info.addr = 'Ubicación actual';
   setLoc(info);
 }
-function renderPlaces(){
-  $('places').innerHTML = places.map((p, i) => {
-    const on = Math.abs(p.lat - state.lat) < 1e-4 && Math.abs(p.lon - state.lon) < 1e-4;
-    return `<span class="chip${on ? ' on' : ''}" data-i="${i}">${esc(p.name)}<x data-del="${i}" aria-label="Borrar">×</x></span>`;
-  }).join('');
+const inApp = /FBAN|FBAV|Instagram|Line\/|GitHub|GSA\/|WhatsApp|LinkedInApp|Twitter/i.test(navigator.userAgent);
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function gpsHelp(kind){
+  const box = $('gpsHelp');
+  if (!kind){ box.style.display = 'none'; return; }
+  let h;
+  if (kind === 'denied'){
+    h = `<b>El teléfono no deja que esta página use el GPS.</b>`;
+    if (inApp) h += `<br>Estás en el navegador de otra app. Abre la página en <b>Safari</b>: toca ••• o el ícono de compartir → <b>Abrir en Safari</b>.`;
+    h += isIOS ? `<ol>
+      <li>Ajustes → Privacidad y seguridad → <b>Localización</b>: actívala.</li>
+      <li>Ahí mismo → <b>Sitios web de Safari</b> → <b>Al usar la app</b>, y activa <b>Ubicación exacta</b>.</li>
+      <li>En Safari, en esta página: <b>aA</b> → Configuración del sitio web → <b>Ubicación → Permitir</b>.</li>
+      <li>Recarga la página y toca <b>Detectar con GPS</b>.</li></ol>`
+      : `<ol><li>Activa la ubicación del teléfono.</li><li>Toca el candado de la barra de direcciones → Permisos → <b>Ubicación → Permitir</b>.</li><li>Recarga y toca <b>Detectar con GPS</b>.</li></ol>`;
+  } else {
+    h = `<b>No se pudo obtener la señal del GPS.</b> Sal a un lugar abierto o cerca de una ventana y vuelve a tocar <b>Detectar con GPS</b>.`;
+  }
+  box.innerHTML = h; box.style.display = 'block';
 }
-$('places').addEventListener('click', e => {
-  const del = e.target.closest('[data-del]');
-  if (del){ places.splice(+del.dataset.del, 1); store.set('bs.places', places); renderPlaces(); return; }
-  const c = e.target.closest('.chip');
-  if (c){ const p = places[+c.dataset.i]; setLoc({ ...p }); }
-});
-function gps(){
-  if (!navigator.geolocation){ $('locAcc').textContent = 'GPS no disponible'; return; }
-  $('btnGps').textContent = '📍 Buscando…';
+function gps(retry){
+  if (!navigator.geolocation){ $('locAcc').textContent = 'Este navegador no tiene GPS'; return; }
+  if (!window.isSecureContext){ $('locAcc').textContent = 'El GPS solo funciona desde https://'; return; }
+  $('btnGps').textContent = '📍 Buscando…'; $('btnGps').disabled = true;
   navigator.geolocation.getCurrentPosition(
-    p => { $('btnGps').textContent = '📍 Detectar con GPS';
+    p => { $('btnGps').textContent = '📍 Detectar con GPS'; $('btnGps').disabled = false; gpsHelp(null);
            const c = p.coords;
            setLoc({ lat: c.latitude, lon: c.longitude, acc: c.accuracy,
                     alt: c.altitude, altAcc: c.altitudeAccuracy, altSrc: c.altitude != null ? 'gps' : null }); },
-    err => { $('btnGps').textContent = '📍 Detectar con GPS';
-             $('locAcc').textContent = err.code === 1 ? 'Sin permiso de ubicación' : 'No se pudo ubicar'; },
-    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    err => {
+      if (err.code !== 1 && !retry) return gps(true);   // sin señal: segundo intento, menos exigente
+      $('btnGps').textContent = '📍 Detectar con GPS'; $('btnGps').disabled = false;
+      $('locAcc').textContent = err.code === 1 ? 'Sin permiso de ubicación' : 'Sin señal de GPS';
+      gpsHelp(err.code === 1 ? 'denied' : 'signal');
+    },
+    retry ? { enableHighAccuracy: false, timeout: 20000, maximumAge: 60000 }
+          : { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
   );
 }
-$('btnGps').onclick = gps;
-$('btnSave').onclick = () => {
-  const r = $('saveRow'), open = r.style.display !== 'flex';
-  r.style.display = open ? 'flex' : 'none';
-  if (open){ $('saveName').value = state.place || ''; $('saveName').focus(); }
-};
-function savePlace(){
-  const name = $('saveName').value.trim(); if (!name) return;
-  places = places.filter(p => p.name.toLowerCase() !== name.toLowerCase());
-  const cur = state.info || {};
-  places.push({ name, lat: state.lat, lon: state.lon, addr: cur.addr, alt: cur.alt, altSrc: cur.altSrc });
-  store.set('bs.places', places);
-  $('saveRow').style.display = 'none';
-  setLoc({ ...cur, lat: state.lat, lon: state.lon, name });
-}
-$('saveOk').onclick = savePlace;
-$('saveName').addEventListener('keydown', e => { if (e.key === 'Enter') savePlace(); });
+$('btnGps').onclick = () => gps();
 ['lat','lon'].forEach(id => $(id).addEventListener('change', () => {
   const la = parseFloat($('lat').value), lo = parseFloat($('lon').value);
   if (isFinite(la) && isFinite(lo)) setLoc({ lat: la, lon: lo });
@@ -449,7 +436,7 @@ $('saveName').addEventListener('keydown', e => { if (e.key === 'Enter') savePlac
 
 // Al abrir: la última ubicación usada (o Bogotá) y luego el GPS
 const last = store.get('bs.last', null);
-if (last && isFinite(last.lat)) setLoc({ ...last, acc: null }); else setLoc({ lat: state.lat, lon: state.lon, name: 'Bogotá' });
+if (last && isFinite(last.lat)) setLoc({ ...last, acc: null, name: '' }); else setLoc({ lat: state.lat, lon: state.lon, name: 'Bogotá' });
 gps();
 
 /* ---------- Brújula ---------- */

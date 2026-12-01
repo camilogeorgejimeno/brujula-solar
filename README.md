@@ -13,5 +13,5 @@ Notas: la brújula del teléfono marca el norte magnético, y el valor de declin
 
 **Novedades:**
 - Línea anaranjada que cruza el círculo, con flecha en ambos extremos: el eje en que caen las sombras. El dato "× alto" dice cuántas veces la altura de un objeto mide su sombra.
-- Ubicación por GPS al abrir (o con el botón), y lugares guardados en el teléfono para volver a ellos con un toque.
+- Ubicación por GPS al abrir (o con el botón): lugar, coordenadas, altura en metros y precisión. Si el teléfono no da permiso, la app explica cómo activarlo.
 - Selector de fecha, y fechas y horas de equinoccios y solsticios calculadas para el año elegido (margen de unos 15 minutos).

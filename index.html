@@ -474,7 +474,7 @@ $('btnCompass').onclick = async () => {
     window.addEventListener('deviceorientation', onRel);
     compassOn = true;
     $('btnCompass').classList.add('on'); $('btnCompass').textContent = 'Brújula activa';
-    $('msg').textContent = 'Sostén el teléfono plano. El triángulo de arriba es hacia donde apuntas.';
+    $('msg').textContent = 'Sostén el teléfono plano.';
     setTimeout(() => { if (compassOn && state.heading == null) $('msg').textContent = 'Este dispositivo no tiene brújula: el mapa queda con el norte arriba.'; }, 2500);
   } catch(err){ $('msg').textContent = 'No se pudo activar la brújula.'; }
 };

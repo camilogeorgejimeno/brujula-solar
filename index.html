@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Brújula Solar</title>
 <style>
-:root{--bg:#0e0f13;--panel:#17181d;--fg:#ece8df;--mut:#8b8778;--line:#2a2b31;--sun:#ffb23f;--jun:#ff6b4a;--dec:#5aa9ff;--eq:#b6e36b;--today:#ffd27a}
+:root{--bg:#0e0f13;--panel:#17181d;--fg:#ece8df;--mut:#8b8778;--line:#2a2b31;--sun:#ffb23f;--jun:#ff6b4a;--dec:#5aa9ff;--eq:#b6e36b;--today:#ffd27a;--gold:#ffa630;--blue:#4f6bd8}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
 main{max-width:520px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}
@@ -37,6 +37,16 @@ details{color:var(--mut);font-size:13px}
 details summary{cursor:pointer;padding:6px 0}
 details label{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:6px 0}
 details input[type=number]{width:90px;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit}
+.datebar{display:flex;gap:8px;align-items:center;margin:0 0 4px}
+.datebar input{flex:1;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:9px 10px;font:inherit;font-size:14px;color-scheme:dark}
+.datebar button{flex:0 0 auto;padding:9px 12px}
+h2{font-size:13px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin:4px 0 8px}
+.light{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 14px}
+.lt{background:var(--panel);border-radius:10px;padding:9px 11px;border-left:3px solid var(--c)}
+.lt span{color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.05em;display:block}
+.lt b{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+.lt small{color:var(--mut);font-size:12px;display:block}
+#phase{font-size:12px;margin-left:6px;padding:2px 7px;border-radius:9px;color:#111}
 #msg{color:var(--mut);font-size:12px;min-height:16px;text-align:center}
 </style>
 </head>
@@ -67,10 +77,17 @@ details input[type=number]{width:90px;background:var(--panel);color:var(--fg);bo
     <div class="stat"><span>Apuntas a</span><b id="sHead">–</b></div>
   </div>
 
+  <div class="datebar">
+    <input id="date" type="date" aria-label="Fecha">
+    <button id="btnToday">Hoy</button>
+  </div>
   <div class="time">
-    <div class="row"><span>Hora de hoy</span><b id="tLabel">–</b></div>
+    <div class="row"><span id="tTitle">Hora</span><span><b id="tLabel">–</b><span id="phase"></span></span></div>
     <input id="slider" type="range" min="0" max="1439" step="1">
   </div>
+
+  <h2>Luz para fotografía</h2>
+  <div class="light" id="light"></div>
 
   <div class="legend" id="legend"></div>
 
@@ -87,7 +104,7 @@ details input[type=number]{width:90px;background:var(--panel);color:var(--fg);bo
 <script>
 const RAD = Math.PI/180, DEG = 180/Math.PI, R = 165;
 const $ = id => document.getElementById(id);
-const state = { lat: 4.711, lon: -74.072, place: 'Bogotá (por defecto)', heading: null, live: true, minutes: 0 };
+const state = { lat: 4.711, lon: -74.072, place: 'Bogotá (por defecto)', heading: null, live: true, minutes: 0, day: null };
 
 /* ---------- Posición del sol (algoritmo aproximado, error < 1°) ---------- */
 function sunPos(date, lat, lon){
@@ -103,6 +120,24 @@ function sunPos(date, lat, lon){
   const alt = Math.asin(Math.sin(phi)*Math.sin(dec) + Math.cos(phi)*Math.cos(dec)*Math.cos(H));
   const az = Math.atan2(-Math.sin(H)*Math.cos(dec), Math.sin(dec)*Math.cos(phi) - Math.cos(dec)*Math.sin(phi)*Math.cos(H));
   return { az: (az*DEG + 360) % 360, alt: alt*DEG };
+}
+
+/* Longitud eclíptica del sol (mismo modelo) y momento exacto de equinoccios y solsticios */
+function sunLon(ms){
+  const d = ms/86400000 + 2440587.5 - 2451545.0;
+  const g = (357.529 + 0.98560028*d)*RAD;
+  return ((280.459 + 0.98564736*d + 1.915*Math.sin(g) + 0.020*Math.sin(2*g)) % 360 + 360) % 360;
+}
+const seasonCache = {};
+function seasonDate(year, target, month, day){
+  const k = year + ':' + target;
+  if (seasonCache[k]) return seasonCache[k];
+  let t = Date.UTC(year, month, day, 12);
+  for (let i = 0; i < 8; i++){
+    let diff = target - sunLon(t); if (diff > 180) diff -= 360; if (diff < -180) diff += 360;
+    t += diff/0.98564736*86400000;
+  }
+  return seasonCache[k] = new Date(t);
 }
 
 /* Recorrido de un día: muestras cada 4 min alrededor del mediodía solar */
@@ -142,26 +177,66 @@ function pathD(pts){
   }
   return d;
 }
-const fmtT = d => d ? d.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }) : '—';
+const fmtT = d => {
+  if (!d) return '—';
+  const h = d.getHours(), m = String(d.getMinutes()).padStart(2, '0');
+  return `${(h % 12) || 12}:${m} ${h < 12 ? 'am' : 'pm'}`;
+};
+const fmtD = d => d.toLocaleDateString('es-CO', { day:'numeric', month:'short' }).replace('.', '');
 const fmtAz = a => a == null ? '—' : Math.round(a) + '°';
 const CARD = ['N','NE','E','SE','S','SO','O','NO'];
 const card = a => CARD[Math.round(((a % 360) + 360) % 360 / 45) % 8];
 
 function curves(){
-  const now = new Date(), y = now.getFullYear();
-  const t = selectedDate();
+  const t = selectedDate(), y = t.getFullYear();
+  const mar = seasonDate(y, 0, 2, 20), jun = seasonDate(y, 90, 5, 21),
+        sep = seasonDate(y, 180, 8, 22), dic = seasonDate(y, 270, 11, 21);
+  const at = d => `${fmtD(d)} ${fmtT(d)}`;
   return [
-    { key:'jun', name:'Solsticio de junio', date:new Date(y,5,21), color:'var(--jun)' },
-    { key:'eq',  name:'Equinoccios', date:new Date(y,2,20), color:'var(--eq)', sub:'mar 20 · sep 22' },
-    { key:'dec', name:'Solsticio de diciembre', date:new Date(y,11,21), color:'var(--dec)' },
-    { key:'today', name:'Hoy', date:t, color:'var(--today)', today:true },
+    { key:'jun', name:'Solsticio de junio', date:jun, color:'var(--jun)', sub: at(jun) },
+    { key:'eq',  name:'Equinoccios', date:mar, color:'var(--eq)', sub: `${at(mar)} · ${at(sep)}` },
+    { key:'dec', name:'Solsticio de diciembre', date:dic, color:'var(--dec)', sub: at(dic) },
+    { key:'today', name: isToday(t) ? 'Hoy' : 'Fecha elegida', date:t, color:'var(--today)', today:true },
   ].map(c => ({ ...c, ...dayPath(c.date.getFullYear(), c.date.getMonth(), c.date.getDate()) }));
 }
 
 function selectedDate(){
   const d = new Date();
+  if (state.day) d.setFullYear(state.day.y, state.day.m, state.day.d);
   if (!state.live){ d.setHours(0, 0, 0, 0); d.setMinutes(state.minutes); }
   return d;
+}
+const isToday = d => d.toDateString() === new Date().toDateString();
+
+/* ---------- Horas dorada y azul ---------- */
+// Hora azul: sol entre −6° y −4°. Hora dorada: entre −4° y +6°.
+function crossings(pts, h){
+  const out = [];
+  for (let i = 1; i < pts.length; i++){
+    const a = pts[i-1], b = pts[i];
+    if ((a.alt < h) !== (b.alt < h)){
+      const f = (h - a.alt)/(b.alt - a.alt);
+      let daz = b.az - a.az; if (daz > 180) daz -= 360; if (daz < -180) daz += 360;
+      out.push({ up: a.alt < h, az: (a.az + f*daz + 360) % 360, date: new Date(a.date.getTime() + f*(b.date - a.date)) });
+    }
+  }
+  return out;
+}
+function lightTimes(pts){
+  const c = h => { const x = crossings(pts, h); return { up: x.find(e => e.up), dn: x.find(e => !e.up) }; };
+  const b = c(-6), m = c(-4), g = c(6);
+  return [
+    { name:'Hora azul', when:'mañana', color:'var(--blue)', a:b.up, b:m.up },
+    { name:'Hora dorada', when:'mañana', color:'var(--gold)', a:m.up, b:g.up },
+    { name:'Hora dorada', when:'tarde', color:'var(--gold)', a:g.dn, b:m.dn },
+    { name:'Hora azul', when:'tarde', color:'var(--blue)', a:m.dn, b:b.dn },
+  ];
+}
+function phaseOf(alt){
+  if (alt >= 6) return null;
+  if (alt >= -4) return { t:'hora dorada', c:'var(--gold)' };
+  if (alt >= -6) return { t:'hora azul', c:'var(--blue)' };
+  return null;
 }
 
 let cache = null;
@@ -196,6 +271,12 @@ function draw(){
       s += `<circle cx="${x}" cy="${y}" r="${c.today ? 4 : 3}" fill="${c.color}"/>`;
     }
   }
+  // tramos de hora dorada (sol entre 0° y 6°) sobre el recorrido del día elegido
+  const td = cs.find(c => c.today);
+  let seg = [];
+  const flush = () => { if (seg.length > 1) s += `<path d="${pathD(seg)}" fill="none" stroke="var(--gold)" stroke-width="7" stroke-linecap="round" opacity=".55"/>`; seg = []; };
+  for (const p of td.pts){ if (p.alt >= 0 && p.alt <= 6.5) seg.push(p); else flush(); }
+  flush();
   // sol
   const [sx, sy] = proj(sun.az, sun.alt);
   if (sun.alt >= 0){
@@ -211,11 +292,23 @@ function draw(){
   $('sAlt').textContent = sun.alt < 0 ? 'bajo' : `${Math.round(sun.alt)}°`;
   $('sHead').textContent = head == null ? '—' : `${Math.round(head)}° ${card(head)}`;
   $('tLabel').textContent = (state.live ? 'Ahora · ' : '') + fmtT(sel);
+  $('tTitle').textContent = isToday(sel) ? 'Hora de hoy' : 'Hora · ' + sel.toLocaleDateString('es-CO', { weekday:'short', day:'numeric', month:'short', year:'numeric' });
+  const ph = phaseOf(sun.alt);
+  $('phase').textContent = ph ? ph.t : ''; $('phase').style.background = ph ? ph.c : 'none';
+  $('phase').style.color = ph && ph.t === 'hora azul' ? '#fff' : '#111';
+  const iso = `${sel.getFullYear()}-${String(sel.getMonth()+1).padStart(2,'0')}-${String(sel.getDate()).padStart(2,'0')}`;
+  if ($('date').value !== iso) $('date').value = iso;
+  $('btnToday').classList.toggle('on', isToday(sel));
+  $('light').innerHTML = lightTimes(td.pts).map(l => `
+    <div class="lt" style="--c:${l.color}"><span>${l.name} · ${l.when}</span>
+      <b>${fmtT(l.a?.date)}–${fmtT(l.b?.date)}</b>
+      <small>sol hacia ${l.a && l.b ? card((l.a.az + l.b.az)/2) + ' · ' + fmtAz(l.a.az) : '—'}</small></div>`).join('');
   if (state.live) $('slider').value = sel.getHours()*60 + sel.getMinutes();
 
+  const y0 = sel.getFullYear();
   $('legend').innerHTML = cs.slice().reverse().map(c => `
     <div class="lg"><i style="background:${c.color}"></i>
-      <div>${c.name}<small>${c.sub || c.date.toLocaleDateString('es-CO', { day:'numeric', month:'short' })} · ${fmtT(c.rise?.date)}–${fmtT(c.set?.date)}</small></div>
+      <div>${c.name} <span style="color:var(--mut);font-size:12px">${c.today ? '' : y0}</span><small>${c.sub || fmtD(c.date)}</small><small>sol ${fmtT(c.rise?.date)}–${fmtT(c.set?.date)}</small></div>
       <div class="az">sale ${fmtAz(c.rise?.az)}<br>se pone ${fmtAz(c.set?.az)}</div>
     </div>`).join('');
 }
@@ -274,7 +367,17 @@ $('slider').addEventListener('input', e => {
   state.live = false; state.minutes = +e.target.value;
   $('btnNow').classList.remove('on'); draw();
 });
-$('btnNow').onclick = () => { state.live = true; $('btnNow').classList.add('on'); draw(); };
+$('btnNow').onclick = () => { state.live = true; state.day = null; $('btnNow').classList.add('on'); draw(); };
+$('date').addEventListener('change', e => {
+  const [y, m, d] = e.target.value.split('-').map(Number);
+  if (!y) return;
+  const now = new Date();
+  state.day = { y, m: m-1, d };
+  if (state.live){ state.minutes = now.getHours()*60 + now.getMinutes(); }
+  state.live = false; $('btnNow').classList.remove('on');
+  $('slider').value = state.minutes; draw();
+});
+$('btnToday').onclick = () => { state.day = null; draw(); };
 $('decl').addEventListener('change', draw);
 setInterval(() => { if (state.live) draw(); }, 30000);
 </script>

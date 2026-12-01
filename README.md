@@ -10,3 +10,5 @@ El mapa es una vista del cielo desde arriba: el borde es el horizonte y el centr
 Úsala desde el celular: https://camilogeorgejimeno.github.io/brujula-solar/
 
 Notas: la brújula del teléfono marca el norte magnético, y el valor de declinación en *Ajustes* lo corrige al norte verdadero (−7.5° en Bogotá). Para la posición del sol uso una fórmula aproximada, con error de menos de 1°.
+
+**Novedades:** selector de fecha, horas dorada y azul (con hacia dónde está el sol), y fechas y horas de equinoccios y solsticios calculadas para el año elegido (margen de unos 15 minutos).

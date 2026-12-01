@@ -1,4 +1,4 @@
-# Brújula Solar
+# Brújula Solar para Fotógrafos
 
 Brújula web que muestra por dónde pasa el sol desde tu ubicación:
 

@@ -5,14 +5,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0e0f13">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Brújula Solar</title>
+<title>Brújula Solar para Fotógrafos</title>
+<meta name="apple-mobile-web-app-title" content="Brújula Solar">
 <style>
 :root{--bg:#0e0f13;--panel:#17181d;--fg:#ece8df;--mut:#8b8778;--line:#2a2b31;--sun:#ffb23f;--jun:#ff6b4a;--dec:#5aa9ff;--eq:#b6e36b;--today:#ffd27a;--shadow:#ff8a1f;--mark:#ff3344}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
 main{max-width:520px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}
 header{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-h1{font-size:19px;font-weight:600;margin:0;letter-spacing:.02em}
+h1{font-size:18px;font-weight:600;margin:0;letter-spacing:.02em}
 #loc{color:var(--mut);font-size:12px;text-align:right}
 .dialwrap{position:relative;width:100%;aspect-ratio:1;margin:10px 0 4px}
 svg{width:100%;height:100%;display:block;overflow:visible;cursor:pointer}
@@ -43,8 +44,13 @@ details input[type=number]{width:90px;background:var(--panel);color:var(--fg);bo
 .locbox{background:var(--panel);border-radius:12px;padding:10px;margin:0 0 12px}
 .locbox .row{gap:8px}
 .locbox button{padding:9px 10px;font-size:13px;background:#1e2026}
-#locName{font-size:14px;margin:0 0 8px;display:flex;justify-content:space-between;gap:8px}
-#locName small{color:var(--mut);font-size:12px}
+#locName{margin:0 0 8px}
+#locTitle{font-size:15px;font-weight:600}
+.locgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.locgrid div{background:var(--bg);border-radius:8px;padding:6px 8px}
+.locgrid span{display:block;color:var(--mut);font-size:10px;text-transform:uppercase;letter-spacing:.05em}
+.locgrid b{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+#locAcc{color:var(--mut);font-size:12px;margin-top:4px}
 #saveRow{display:none;gap:8px;margin-top:8px}
 #saveRow input{flex:1;min-width:0;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:9px 10px;font:inherit;font-size:14px}
 #saveRow button{flex:0 0 auto}
@@ -58,7 +64,7 @@ details input[type=number]{width:90px;background:var(--panel);color:var(--fg);bo
 <body>
 <main>
   <header>
-    <h1>Brújula Solar</h1>
+    <h1>Brújula Solar <span style="color:var(--sun);font-weight:400">para Fotógrafos</span></h1>
     <div id="loc">Ubicando…</div>
   </header>
 
@@ -85,7 +91,16 @@ details input[type=number]{width:90px;background:var(--panel);color:var(--fg);bo
   </div>
 
   <div class="locbox">
-    <div id="locName"><span id="locLabel">–</span><small id="locAcc"></small></div>
+    <div id="locName">
+      <div id="locTitle">–</div>
+      <div class="locgrid">
+        <div><span>Latitud</span><b id="locLat">–</b></div>
+        <div><span>Longitud</span><b id="locLon">–</b></div>
+        <div><span>Altura</span><b id="locAlt">–</b></div>
+        <div><span>Precisión GPS</span><b id="locPrec">–</b></div>
+      </div>
+      <div id="locAcc"></div>
+    </div>
     <div class="row">
       <button id="btnGps">📍 Detectar con GPS</button>
       <button id="btnSave">Guardar ubicación</button>
@@ -324,14 +339,52 @@ let places = store.get('bs.places', []);
 const coordTxt = (la, lo) => `${Math.abs(la).toFixed(4)}° ${la >= 0 ? 'N' : 'S'}, ${Math.abs(lo).toFixed(4)}° ${lo >= 0 ? 'E' : 'O'}`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
-function setLoc(lat, lon, name, acc){
-  state.lat = lat; state.lon = lon; state.place = name || '';
+const fmtNum = n => Math.round(n).toLocaleString('es-CO');
+const dms = (v, pos, neg) => {
+  const a = Math.abs(v), d = Math.floor(a), m = Math.floor((a - d)*60), sec = ((a - d)*60 - m)*60;
+  return `${d}° ${m}′ ${sec.toFixed(1)}″ ${v >= 0 ? pos : neg}`;
+};
+// info: { lat, lon, name, addr, alt, altSrc, acc, altAcc }
+function setLoc(info){
+  const { lat, lon } = info;
+  state.lat = lat; state.lon = lon; state.place = info.name || ''; state.info = info;
   $('lat').value = lat.toFixed(4); $('lon').value = lon.toFixed(4);
-  $('loc').textContent = name || coordTxt(lat, lon);
-  $('locLabel').innerHTML = name ? `<b>${esc(name)}</b> <small>${coordTxt(lat, lon)}</small>` : coordTxt(lat, lon);
-  $('locAcc').textContent = acc ? `±${Math.round(acc)} m` : '';
-  store.set('bs.last', { lat, lon, name: name || '' });
+  const title = info.name || info.addr || 'Buscando el lugar…';
+  $('loc').textContent = info.name || info.addr || coordTxt(lat, lon);
+  $('locTitle').textContent = title;
+  $('locLat').textContent = dms(lat, 'N', 'S');
+  $('locLon').textContent = dms(lon, 'E', 'O');
+  $('locAlt').innerHTML = info.alt == null ? '—'
+    : `${fmtNum(info.alt)} m <small style="color:var(--mut);font-weight:400;font-size:11px">${info.altSrc === 'gps' ? (info.altAcc ? '±' + Math.round(info.altAcc) + ' m' : 'GPS') : 'terreno'}</small>`;
+  $('locPrec').textContent = info.acc ? `±${Math.round(info.acc)} m` : '—';
+  $('locAcc').textContent = '';
+  store.set('bs.last', info);
   renderPlaces(); cache = null; draw();
+  enrich(info);
+}
+// Completa nombre del lugar (OpenStreetMap) y altura del terreno (Open-Meteo) si faltan
+let enrichKey = '';
+async function enrich(info){
+  const key = info.lat.toFixed(5) + ',' + info.lon.toFixed(5);
+  if (enrichKey === key) return; enrichKey = key;
+  const tasks = [];
+  if (!info.addr) tasks.push(fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=16&accept-language=es&lat=${info.lat}&lon=${info.lon}`)
+    .then(r => r.json()).then(j => {
+      const a = j.address || {};
+      const parts = [a.neighbourhood || a.suburb || a.quarter || a.hamlet || a.village || a.road,
+                     a.city || a.town || a.municipality || a.county, a.country].filter(Boolean);
+      info.addr = [...new Set(parts)].join(', ') || j.display_name;
+    }).catch(() => {}));
+  if (info.alt == null) tasks.push(fetch(`https://api.open-meteo.com/v1/elevation?latitude=${info.lat}&longitude=${info.lon}`)
+    .then(r => r.json()).then(j => { if (j.elevation && j.elevation[0] != null){ info.alt = j.elevation[0]; info.altSrc = 'terreno'; } })
+    .catch(() => {}));
+  if (!tasks.length) return;
+  await Promise.all(tasks);
+  if (enrichKey !== key) return;                    // ya cambió de lugar
+  const p = places.find(p => Math.abs(p.lat - info.lat) < 1e-5 && Math.abs(p.lon - info.lon) < 1e-5);
+  if (p){ p.addr = p.addr || info.addr; if (p.alt == null){ p.alt = info.alt; p.altSrc = info.altSrc; } store.set('bs.places', places); }
+  if (!info.addr && !info.name) info.addr = 'Ubicación actual';
+  setLoc(info);
 }
 function renderPlaces(){
   $('places').innerHTML = places.map((p, i) => {
@@ -343,13 +396,16 @@ $('places').addEventListener('click', e => {
   const del = e.target.closest('[data-del]');
   if (del){ places.splice(+del.dataset.del, 1); store.set('bs.places', places); renderPlaces(); return; }
   const c = e.target.closest('.chip');
-  if (c){ const p = places[+c.dataset.i]; setLoc(p.lat, p.lon, p.name); }
+  if (c){ const p = places[+c.dataset.i]; setLoc({ ...p }); }
 });
 function gps(){
   if (!navigator.geolocation){ $('locAcc').textContent = 'GPS no disponible'; return; }
   $('btnGps').textContent = '📍 Buscando…';
   navigator.geolocation.getCurrentPosition(
-    p => { $('btnGps').textContent = '📍 Detectar con GPS'; setLoc(p.coords.latitude, p.coords.longitude, '', p.coords.accuracy); },
+    p => { $('btnGps').textContent = '📍 Detectar con GPS';
+           const c = p.coords;
+           setLoc({ lat: c.latitude, lon: c.longitude, acc: c.accuracy,
+                    alt: c.altitude, altAcc: c.altitudeAccuracy, altSrc: c.altitude != null ? 'gps' : null }); },
     err => { $('btnGps').textContent = '📍 Detectar con GPS';
              $('locAcc').textContent = err.code === 1 ? 'Sin permiso de ubicación' : 'No se pudo ubicar'; },
     { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
@@ -364,21 +420,22 @@ $('btnSave').onclick = () => {
 function savePlace(){
   const name = $('saveName').value.trim(); if (!name) return;
   places = places.filter(p => p.name.toLowerCase() !== name.toLowerCase());
-  places.push({ name, lat: state.lat, lon: state.lon });
+  const cur = state.info || {};
+  places.push({ name, lat: state.lat, lon: state.lon, addr: cur.addr, alt: cur.alt, altSrc: cur.altSrc });
   store.set('bs.places', places);
   $('saveRow').style.display = 'none';
-  setLoc(state.lat, state.lon, name);
+  setLoc({ ...cur, lat: state.lat, lon: state.lon, name });
 }
 $('saveOk').onclick = savePlace;
 $('saveName').addEventListener('keydown', e => { if (e.key === 'Enter') savePlace(); });
 ['lat','lon'].forEach(id => $(id).addEventListener('change', () => {
   const la = parseFloat($('lat').value), lo = parseFloat($('lon').value);
-  if (isFinite(la) && isFinite(lo)) setLoc(la, lo, '');
+  if (isFinite(la) && isFinite(lo)) setLoc({ lat: la, lon: lo });
 }));
 
 // Al abrir: la última ubicación usada (o Bogotá) y luego el GPS
 const last = store.get('bs.last', null);
-if (last) setLoc(last.lat, last.lon, last.name); else setLoc(state.lat, state.lon, 'Bogotá');
+if (last && isFinite(last.lat)) setLoc({ ...last, acc: null }); else setLoc({ lat: state.lat, lon: state.lon, name: 'Bogotá' });
 gps();
 
 /* ---------- Brújula ---------- */

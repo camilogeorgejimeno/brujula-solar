@@ -79,7 +79,6 @@ details input[type=number]{width:90px;background:var(--panel);color:var(--fg);bo
 
   <div class="row" style="margin-top:8px">
     <button id="btnCompass">Activar brújula</button>
-    <button id="btnLock" style="flex:0 0 auto" aria-label="Bloquear orientación" title="Bloquear orientación">🔓</button>
     <button id="btnNow" class="on">Ahora</button>
   </div>
 
@@ -329,7 +328,7 @@ function draw(){
     const r = 1/Math.tan(sun.alt*RAD), saz = (sun.az + 180) % 360;
     $('sShadow').innerHTML = `${Math.round(saz)}° ${card(saz)} <small style="font-size:12px;color:var(--mut);font-weight:400">· ${r < 10 ? r.toFixed(1) : '>10'}× alto</small>`;
   } else $('sShadow').textContent = 'sin sol';
-  $('sHead').textContent = head == null ? '—' : `${Math.round(head)}° ${card(head)}${state.locked ? ' 🔒' : ''}`;
+  $('sHead').textContent = head == null ? '—' : `${Math.round(head)}° ${card(head)}${!compassOn && head != null ? ' 🔒' : ''}`;
   $('tLabel').textContent = (state.live ? 'Ahora · ' : '') + fmtT(sel);
   $('tTitle').textContent = isToday(sel) ? 'Hora de hoy' : 'Hora · ' + sel.toLocaleDateString('es-CO', { weekday:'short', day:'numeric', month:'short', year:'numeric' });
   const iso = `${sel.getFullYear()}-${String(sel.getMonth()+1).padStart(2,'0')}-${String(sel.getDate()).padStart(2,'0')}`;
@@ -459,7 +458,7 @@ function onOrient(e, absolute){
   let h = null;
   if (typeof e.webkitCompassHeading === 'number') h = e.webkitCompassHeading;          // iOS
   else if ((absolute || e.absolute) && e.alpha != null) h = 360 - e.alpha;             // Android
-  if (h == null || state.locked) return;
+  if (h == null || !compassOn) return;
   if (absolute) gotAbs = true; else if (gotAbs) return;
   const so = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
   h = (h + so + parseFloat($('decl').value || 0) + 720) % 360;
@@ -474,9 +473,9 @@ $('btnCompass').onclick = async () => {
   if (compassOn){
     window.removeEventListener('deviceorientationabsolute', onAbs);
     window.removeEventListener('deviceorientation', onRel);
-    compassOn = false; state.heading = null; smooth = null; gotAbs = false;
+    compassOn = false; smooth = null; gotAbs = false;        // el mapa queda fijo donde estaba
     $('btnCompass').classList.remove('on'); $('btnCompass').textContent = 'Activar brújula';
-    $('msg').textContent = 'Brújula apagada: el mapa queda con el norte arriba.';
+    $('msg').textContent = state.heading == null ? '' : `Brújula desactivada: quedó fija apuntando a ${Math.round(state.heading)}° ${card(state.heading)}.`;
     draw(); return;
   }
   try {
@@ -505,17 +504,6 @@ $('sky').addEventListener('click', () => {
   }
   draw();
 });
-
-/* ---------- Bloqueo: congela el giro del mapa ---------- */
-$('btnLock').onclick = () => {
-  state.locked = !state.locked;
-  $('btnLock').classList.toggle('on', state.locked);
-  $('btnLock').textContent = state.locked ? '🔒' : '🔓';
-  $('msg').textContent = state.locked
-    ? (state.heading == null ? 'Bloqueada con el norte arriba.' : `Bloqueada apuntando a ${Math.round(state.heading)}° ${card(state.heading)}.`)
-    : (state.heading == null ? '' : 'La brújula vuelve a girar con el teléfono.');
-  draw();
-};
 
 /* ---------- Tiempo ---------- */
 $('slider').addEventListener('input', e => {

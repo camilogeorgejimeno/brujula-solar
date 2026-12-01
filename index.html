@@ -292,18 +292,22 @@ function draw(){
         + `<tspan x="${x.toFixed(1)}" dy="-2">Solsticio</tspan><tspan x="${x.toFixed(1)}" dy="11" font-weight="400" opacity=".8">${fmtD(c.date)}</tspan></text></g>`;
     }
   }
-  // sombra: línea que cruza el círculo y sobresale, con flecha en ambos extremos y rótulo
+  // sombra: eje punteado de lado a lado + flecha sólida con el largo real de la sombra
+  // escala: un objeto en el centro mide UNIT; su sombra mide UNIT × (1 / tan(altura del sol))
   if (sun.alt > 0){
-    const saz = (sun.az + 180) % 360, L = R + 16;
+    const saz = (sun.az + 180) % 360, UNIT = 45, MAX = R + 16;
+    const ratio = 1/Math.tan(sun.alt*RAD), Ls = Math.max(6, Math.min(MAX, UNIT*ratio)), capped = UNIT*ratio > MAX;
     s += `<g transform="rotate(${saz} 0 0)">`;
-    s += `<line x1="0" y1="${L}" x2="0" y2="${-L}" stroke="var(--shadow)" stroke-width="4" stroke-linecap="round"/>`;
-    s += `<path d="M0,${-L-13} L-8,${-L+3} L8,${-L+3} Z" fill="var(--shadow)"/>`;
-    s += `<path d="M0,${L+13} L-8,${L-3} L8,${L-3} Z" fill="var(--shadow)"/>`;
-    // rótulo a lo largo de la línea, del lado de la sombra, siempre legible
-    const screenAng = ((saz + rot) % 360 + 360) % 360;      // ángulo en pantalla
-    const flip = screenAng > 180;
-    const ty = -(R*0.55);
-    s += `<text x="${flip ? 13 : -13}" y="${ty}" transform="rotate(${flip ? 90 : -90} ${flip ? 13 : -13} ${ty})" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="600" fill="var(--shadow)" letter-spacing=".04em">sentido de la sombra</text></g>`;
+    s += `<line x1="0" y1="${MAX}" x2="0" y2="${-MAX}" stroke="var(--shadow)" stroke-width="1.5" stroke-dasharray="3 5" opacity=".55"/>`;
+    for (let k = 1; k*UNIT <= MAX - 4; k++)
+      s += `<line x1="-5" y1="${-k*UNIT}" x2="5" y2="${-k*UNIT}" stroke="var(--shadow)" stroke-width="1.5" opacity=".6"/>`;
+    s += `<line x1="0" y1="0" x2="0" y2="${-(Ls - 6)}" stroke="var(--shadow)" stroke-width="5" stroke-linecap="round"/>`;
+    s += `<path d="M0,${-Ls-8} L-8,${-Ls+5} L8,${-Ls+5} Z" fill="var(--shadow)"/>`;
+    const screenAng = ((saz + rot) % 360 + 360) % 360, flip = screenAng > 180;
+    const ty = -Math.max(Ls/2, 0), tx = flip ? 16 : -16;
+    if (Ls > 70)
+      s += `<text x="${tx}" y="${ty}" transform="rotate(${flip ? 90 : -90} ${tx} ${ty})" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="600" fill="var(--shadow)" letter-spacing=".04em">sombra ${capped ? '>' : ''}${ratio.toFixed(1)}×</text>`;
+    s += `</g>`;
   }
   // sol
   const [sx, sy] = proj(sun.az, sun.alt);

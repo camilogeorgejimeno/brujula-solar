@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e0f13">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Brújula Solar</title>
+<style>
+:root{--bg:#0e0f13;--panel:#17181d;--fg:#ece8df;--mut:#8b8778;--line:#2a2b31;--sun:#ffb23f;--jun:#ff6b4a;--dec:#5aa9ff;--eq:#b6e36b;--today:#ffd27a}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+main{max-width:520px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+h1{font-size:19px;font-weight:600;margin:0;letter-spacing:.02em}
+#loc{color:var(--mut);font-size:12px;text-align:right}
+.dialwrap{position:relative;width:100%;aspect-ratio:1;margin:10px 0 4px}
+svg{width:100%;height:100%;display:block;overflow:visible}
+text{font-family:inherit}
+.row{display:flex;gap:8px;align-items:center}
+button{flex:1;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:11px 12px;font:inherit;font-size:14px}
+button.on{border-color:var(--sun);color:var(--sun)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.stat{background:var(--panel);border-radius:10px;padding:9px 10px}
+.stat b{display:block;font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
+.stat span{color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+.time{margin:6px 0 14px}
+.time .row{justify-content:space-between;color:var(--mut);font-size:13px}
+.time b{color:var(--fg);font-size:16px;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--sun);margin:8px 0 0}
+.legend{display:grid;gap:6px;margin:0 0 14px}
+.lg{display:grid;grid-template-columns:14px 1fr auto;gap:10px;align-items:center;background:var(--panel);border-radius:10px;padding:9px 12px;font-size:14px}
+.lg i{width:14px;height:4px;border-radius:2px;display:block}
+.lg small{color:var(--mut);font-size:12px;display:block}
+.lg .az{color:var(--mut);font-size:12px;text-align:right;font-variant-numeric:tabular-nums}
+details{color:var(--mut);font-size:13px}
+details summary{cursor:pointer;padding:6px 0}
+details label{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:6px 0}
+details input[type=number]{width:90px;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit}
+#msg{color:var(--mut);font-size:12px;min-height:16px;text-align:center}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Brújula Solar</h1>
+    <div id="loc">Ubicando…</div>
+  </header>
+
+  <div class="dialwrap">
+    <svg viewBox="-200 -200 400 400" aria-label="Mapa del cielo">
+      <g id="dial"></g>
+      <!-- indicador fijo: hacia dónde apunta el teléfono -->
+      <path d="M0,-196 L-9,-180 L9,-180 Z" fill="var(--fg)"/>
+    </svg>
+  </div>
+  <div id="msg"></div>
+
+  <div class="row" style="margin-top:8px">
+    <button id="btnCompass">Activar brújula</button>
+    <button id="btnNow" class="on">Ahora</button>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><span>Azimut sol</span><b id="sAz">–</b></div>
+    <div class="stat"><span>Altura sol</span><b id="sAlt">–</b></div>
+    <div class="stat"><span>Apuntas a</span><b id="sHead">–</b></div>
+  </div>
+
+  <div class="time">
+    <div class="row"><span>Hora de hoy</span><b id="tLabel">–</b></div>
+    <input id="slider" type="range" min="0" max="1439" step="1">
+  </div>
+
+  <div class="legend" id="legend"></div>
+
+  <details>
+    <summary>Ajustes</summary>
+    <label>Declinación magnética (°, este +)
+      <input id="decl" type="number" step="0.1" value="-7.5"></label>
+    <label>Latitud <input id="lat" type="number" step="0.0001"></label>
+    <label>Longitud <input id="lon" type="number" step="0.0001"></label>
+    <p>La brújula del teléfono marca el norte magnético; la declinación lo corrige al norte verdadero. En Bogotá es ≈ −7.5°.</p>
+  </details>
+</main>
+
+<script>
+const RAD = Math.PI/180, DEG = 180/Math.PI, R = 165;
+const $ = id => document.getElementById(id);
+const state = { lat: 4.711, lon: -74.072, place: 'Bogotá (por defecto)', heading: null, live: true, minutes: 0 };
+
+/* ---------- Posición del sol (algoritmo aproximado, error < 1°) ---------- */
+function sunPos(date, lat, lon){
+  const d = date.getTime()/86400000 + 2440587.5 - 2451545.0;
+  const g = (357.529 + 0.98560028*d)*RAD;
+  const q = 280.459 + 0.98564736*d;
+  const L = (q + 1.915*Math.sin(g) + 0.020*Math.sin(2*g))*RAD;
+  const e = (23.439 - 0.00000036*d)*RAD;
+  const ra = Math.atan2(Math.cos(e)*Math.sin(L), Math.cos(L));
+  const dec = Math.asin(Math.sin(e)*Math.sin(L));
+  const gmst = 280.46061837 + 360.98564736629*d;
+  const H = (gmst + lon)*RAD - ra, phi = lat*RAD;
+  const alt = Math.asin(Math.sin(phi)*Math.sin(dec) + Math.cos(phi)*Math.cos(dec)*Math.cos(H));
+  const az = Math.atan2(-Math.sin(H)*Math.cos(dec), Math.sin(dec)*Math.cos(phi) - Math.cos(dec)*Math.sin(phi)*Math.cos(H));
+  return { az: (az*DEG + 360) % 360, alt: alt*DEG };
+}
+
+/* Recorrido de un día: muestras cada 4 min alrededor del mediodía solar */
+function dayPath(y, m, d){
+  const noon = Date.UTC(y, m, d, 12) - state.lon/15*3600000;
+  const pts = [];
+  for (let t = -12*60; t <= 12*60; t += 4){
+    const date = new Date(noon + t*60000);
+    pts.push({ date, ...sunPos(date, state.lat, state.lon) });
+  }
+  const H0 = -0.833; // horizonte con refracción
+  let rise = null, set = null;
+  for (let i = 1; i < pts.length; i++){
+    const a = pts[i-1], b = pts[i];
+    if ((a.alt < H0) !== (b.alt < H0)){
+      const f = (H0 - a.alt)/(b.alt - a.alt);
+      let daz = b.az - a.az; if (daz > 180) daz -= 360; if (daz < -180) daz += 360;
+      const ev = { az: (a.az + f*daz + 360) % 360, date: new Date(a.date.getTime() + f*(b.date - a.date)) };
+      if (a.alt < H0) rise = ev; else set = ev;
+    }
+  }
+  return { pts, rise, set };
+}
+
+/* ---------- Dibujo ---------- */
+function proj(az, alt){
+  const r = R*(90 - Math.max(alt, 0))/90;
+  return [r*Math.sin(az*RAD), -r*Math.cos(az*RAD)];
+}
+function pathD(pts){
+  let d = '', pen = false;
+  for (const p of pts){
+    if (p.alt < 0){ pen = false; continue; }
+    const [x, y] = proj(p.az, p.alt);
+    d += (pen ? 'L' : 'M') + x.toFixed(1) + ',' + y.toFixed(1);
+    pen = true;
+  }
+  return d;
+}
+const fmtT = d => d ? d.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }) : '—';
+const fmtAz = a => a == null ? '—' : Math.round(a) + '°';
+const CARD = ['N','NE','E','SE','S','SO','O','NO'];
+const card = a => CARD[Math.round(((a % 360) + 360) % 360 / 45) % 8];
+
+function curves(){
+  const now = new Date(), y = now.getFullYear();
+  const t = selectedDate();
+  return [
+    { key:'jun', name:'Solsticio de junio', date:new Date(y,5,21), color:'var(--jun)' },
+    { key:'eq',  name:'Equinoccios', date:new Date(y,2,20), color:'var(--eq)', sub:'mar 20 · sep 22' },
+    { key:'dec', name:'Solsticio de diciembre', date:new Date(y,11,21), color:'var(--dec)' },
+    { key:'today', name:'Hoy', date:t, color:'var(--today)', today:true },
+  ].map(c => ({ ...c, ...dayPath(c.date.getFullYear(), c.date.getMonth(), c.date.getDate()) }));
+}
+
+function selectedDate(){
+  const d = new Date();
+  if (!state.live){ d.setHours(0, 0, 0, 0); d.setMinutes(state.minutes); }
+  return d;
+}
+
+let cache = null;
+function draw(){
+  const sel = selectedDate();
+  if (!cache || cache.key !== `${state.lat},${state.lon},${sel.toDateString()}`)
+    cache = { key: `${state.lat},${state.lon},${sel.toDateString()}`, cs: curves() };
+  const cs = cache.cs;
+  const head = state.heading;
+  const rot = head == null ? 0 : -head;
+  const sun = sunPos(sel, state.lat, state.lon);
+
+  let s = `<g transform="rotate(${rot.toFixed(1)})">`;
+  s += `<circle r="${R}" fill="#121318" stroke="var(--line)" stroke-width="1.5"/>`;
+  for (const a of [30, 60]) s += `<circle r="${R*(90-a)/90}" fill="none" stroke="var(--line)" stroke-dasharray="2 4"/>`;
+  for (let a = 0; a < 360; a += 10){
+    const big = a % 90 === 0, r1 = R + (big ? 10 : a % 30 === 0 ? 6 : 3);
+    s += `<line x1="${R*Math.sin(a*RAD)}" y1="${-R*Math.cos(a*RAD)}" x2="${r1*Math.sin(a*RAD)}" y2="${-r1*Math.cos(a*RAD)}" stroke="${big ? 'var(--fg)' : 'var(--mut)'}" stroke-width="${big ? 2 : 1}"/>`;
+  }
+  s += `<line x1="0" y1="${-R}" x2="0" y2="${R}" stroke="var(--line)"/><line x1="${-R}" y1="0" x2="${R}" y2="0" stroke="var(--line)"/>`;
+  [['N',0],['E',90],['S',180],['O',270]].forEach(([l, a]) => {
+    const r = R + 22, x = r*Math.sin(a*RAD), y = -r*Math.cos(a*RAD);
+    s += `<text x="${x}" y="${y}" transform="rotate(${-rot} ${x} ${y})" text-anchor="middle" dominant-baseline="central" font-size="15" font-weight="700" fill="${l === 'N' ? 'var(--jun)' : 'var(--fg)'}">${l}</text>`;
+  });
+  s += `<text x="4" y="${-R*60/90 - 3}" transform="rotate(${-rot} 4 ${-R*60/90 - 3})" font-size="9" fill="var(--mut)">30°</text>`;
+  s += `<text x="4" y="${-R*30/90 - 3}" transform="rotate(${-rot} 4 ${-R*30/90 - 3})" font-size="9" fill="var(--mut)">60°</text>`;
+
+  for (const c of cs){
+    s += `<path d="${pathD(c.pts)}" fill="none" stroke="${c.color}" stroke-width="${c.today ? 3.5 : 2}" stroke-linecap="round" ${c.today ? '' : 'opacity=".85"'}/>`;
+    for (const ev of [c.rise, c.set]) if (ev){
+      const [x, y] = proj(ev.az, 0);
+      s += `<circle cx="${x}" cy="${y}" r="${c.today ? 4 : 3}" fill="${c.color}"/>`;
+    }
+  }
+  // sol
+  const [sx, sy] = proj(sun.az, sun.alt);
+  if (sun.alt >= 0){
+    s += `<line x1="0" y1="0" x2="${sx}" y2="${sy}" stroke="var(--sun)" stroke-opacity=".4" stroke-dasharray="3 3"/>`;
+    s += `<circle cx="${sx}" cy="${sy}" r="14" fill="var(--sun)" opacity=".2"/><circle cx="${sx}" cy="${sy}" r="8" fill="var(--sun)"/>`;
+  } else {
+    s += `<circle cx="${sx}" cy="${sy}" r="7" fill="none" stroke="var(--sun)" stroke-width="2" stroke-dasharray="2 2"/>`;
+  }
+  s += `<circle r="3" fill="var(--fg)"/></g>`;
+  $('dial').innerHTML = s;
+
+  $('sAz').textContent = `${Math.round(sun.az)}° ${card(sun.az)}`;
+  $('sAlt').textContent = sun.alt < 0 ? 'bajo' : `${Math.round(sun.alt)}°`;
+  $('sHead').textContent = head == null ? '—' : `${Math.round(head)}° ${card(head)}`;
+  $('tLabel').textContent = (state.live ? 'Ahora · ' : '') + fmtT(sel);
+  if (state.live) $('slider').value = sel.getHours()*60 + sel.getMinutes();
+
+  $('legend').innerHTML = cs.slice().reverse().map(c => `
+    <div class="lg"><i style="background:${c.color}"></i>
+      <div>${c.name}<small>${c.sub || c.date.toLocaleDateString('es-CO', { day:'numeric', month:'short' })} · ${fmtT(c.rise?.date)}–${fmtT(c.set?.date)}</small></div>
+      <div class="az">sale ${fmtAz(c.rise?.az)}<br>se pone ${fmtAz(c.set?.az)}</div>
+    </div>`).join('');
+}
+
+/* ---------- Ubicación ---------- */
+function setLoc(lat, lon, place){
+  state.lat = lat; state.lon = lon; state.place = place;
+  $('lat').value = lat.toFixed(4); $('lon').value = lon.toFixed(4);
+  $('loc').textContent = place;
+  cache = null; draw();
+}
+setLoc(state.lat, state.lon, state.place);
+if (navigator.geolocation){
+  navigator.geolocation.getCurrentPosition(
+    p => setLoc(p.coords.latitude, p.coords.longitude, `${p.coords.latitude.toFixed(3)}°, ${p.coords.longitude.toFixed(3)}°`),
+    () => { $('loc').textContent = 'Bogotá (sin permiso de ubicación)'; },
+    { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 }
+  );
+}
+['lat','lon'].forEach(id => $(id).addEventListener('change', () => {
+  const la = parseFloat($('lat').value), lo = parseFloat($('lon').value);
+  if (isFinite(la) && isFinite(lo)) setLoc(la, lo, `${la.toFixed(3)}°, ${lo.toFixed(3)}° (manual)`);
+}));
+
+/* ---------- Brújula ---------- */
+let smooth = null, gotAbs = false, frame = 0;
+function onOrient(e, absolute){
+  let h = null;
+  if (typeof e.webkitCompassHeading === 'number') h = e.webkitCompassHeading;          // iOS
+  else if ((absolute || e.absolute) && e.alpha != null) h = 360 - e.alpha;             // Android
+  if (h == null) return;
+  if (absolute) gotAbs = true; else if (gotAbs) return;
+  const so = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
+  h = (h + so + parseFloat($('decl').value || 0) + 720) % 360;
+  if (smooth == null) smooth = h;
+  else { let d = h - smooth; if (d > 180) d -= 360; if (d < -180) d += 360; smooth = (smooth + d*0.25 + 360) % 360; }
+  state.heading = smooth;
+  if (!frame) frame = requestAnimationFrame(() => { frame = 0; draw(); });
+}
+$('btnCompass').onclick = async () => {
+  try {
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function'){
+      const r = await DeviceOrientationEvent.requestPermission();
+      if (r !== 'granted'){ $('msg').textContent = 'Permiso de brújula denegado.'; return; }
+    }
+    window.addEventListener('deviceorientationabsolute', e => onOrient(e, true));
+    window.addEventListener('deviceorientation', e => onOrient(e, false));
+    $('btnCompass').classList.add('on'); $('btnCompass').textContent = 'Brújula activa';
+    $('msg').textContent = 'Sostén el teléfono plano. El triángulo de arriba es hacia donde apuntas.';
+    setTimeout(() => { if (state.heading == null) $('msg').textContent = 'Este dispositivo no tiene brújula: el mapa queda con el norte arriba.'; }, 2500);
+  } catch(err){ $('msg').textContent = 'No se pudo activar la brújula.'; }
+};
+
+/* ---------- Tiempo ---------- */
+$('slider').addEventListener('input', e => {
+  state.live = false; state.minutes = +e.target.value;
+  $('btnNow').classList.remove('on'); draw();
+});
+$('btnNow').onclick = () => { state.live = true; $('btnNow').classList.add('on'); draw(); };
+$('decl').addEventListener('change', draw);
+setInterval(() => { if (state.live) draw(); }, 30000);
+</script>
+</body>
+</html>

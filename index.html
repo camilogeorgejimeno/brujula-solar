@@ -15,7 +15,15 @@ main{max-width:520px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16
 header{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 h1{font-size:18px;font-weight:600;margin:0;letter-spacing:.02em}
 #loc{color:var(--mut);font-size:12px;text-align:right}
-.dialwrap{position:relative;width:100%;aspect-ratio:1;margin:10px 0 4px}
+.dialrow{display:grid;grid-template-columns:46px 1fr 46px;gap:6px;align-items:center;margin:10px 0 4px}
+.dialwrap{position:relative;width:100%;aspect-ratio:1}
+.mini{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px}
+.mini .mw{--mh:30px;position:relative;width:46px;height:calc(var(--mh)*7);background:var(--panel);border:1px solid var(--line);border-radius:23px;overflow:hidden}
+.mini .wheel{height:100%;padding:calc(var(--mh)*3) 0}
+.mini .wheel div{height:var(--mh);line-height:var(--mh);font-size:11px;color:var(--mut);white-space:nowrap}
+.mini .wheel div.c{color:var(--sun);font-weight:700;font-size:12px}
+.mini .wsel{left:3px;right:3px;top:calc(var(--mh)*3);height:var(--mh);border-radius:15px}
+.mini > span{font-size:10px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
 svg{width:100%;height:100%;display:block;overflow:visible;cursor:pointer}
 text{font-family:inherit}
 .row{display:flex;gap:8px;align-items:center}
@@ -73,12 +81,16 @@ details input[type=number]{width:90px;background:var(--panel);color:var(--fg);bo
     <div id="loc">Ubicando…</div>
   </header>
 
+  <div class="dialrow">
+  <div class="mini"><span>Semanas</span><div class="mw"><div class="wheel" id="mW"></div><div class="wsel"></div></div></div>
   <div class="dialwrap">
     <svg id="sky" viewBox="-200 -200 400 400" aria-label="Mapa del cielo">
       <g id="dial"></g>
       <!-- indicador fijo: hacia dónde apunta el teléfono -->
       <path d="M0,-196 L-9,-180 L9,-180 Z" fill="var(--fg)"/>
     </svg>
+  </div>
+  <div class="mini"><span>Meses</span><div class="mw"><div class="wheel" id="mM"></div><div class="wsel"></div></div></div>
   </div>
   <div id="msg"></div>
   <div class="time">
@@ -351,6 +363,7 @@ function draw(){
   $('tLabel').textContent = (state.live ? 'Ahora · ' : '') + fmtT(sel);
   $('tTitle').textContent = isToday(sel) ? 'Hora de hoy' : 'Hora · ' + sel.toLocaleDateString('es-CO', { weekday:'short', day:'numeric', month:'short', year:'numeric' });
   if (window.wheelsReady) syncWheels(sel);
+  if (window.miniReady) syncMini(sel);
   $('btnToday').classList.toggle('on', isToday(sel));
   if (state.live) $('slider').value = sel.getHours()*60 + sel.getMinutes();
 
@@ -625,6 +638,53 @@ wC.addEventListener('scroll', () => {
   }, 180);
 }, { passive: true });
 wC.addEventListener('click', e => { const it = e.target.closest('[data-i]'); if (it) wC.scrollTo({ top: +it.dataset.i * itemH(), behavior: 'smooth' }); });
+/* ---------- Rueditas de semanas y meses (al lado de la brújula) ---------- */
+const MES3 = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const NW = 52, NM = 24;
+const mini = { w: $('mW'), m: $('mM') };
+let mBase = null, offW = 0, offM = 0, miniDate = '', miniQuiet = 0;
+const miniBusy = { w: false, m: false };
+function shifted(w, m){
+  const b = mBase, y = b.getFullYear(), mo = b.getMonth() + m;
+  const d = new Date(y, mo, Math.min(b.getDate(), daysIn(y + Math.floor(mo/12), ((mo % 12) + 12) % 12)));
+  d.setDate(d.getDate() + 7*w); return d;
+}
+const short = d => `${d.getDate()} ${MES3[d.getMonth()]}`;
+function renderMini(){
+  const lab = (k, cur, f) => `<div data-i="${k}"${k === cur ? ' class="c"' : ''}>${short(f(k))}</div>`;
+  mini.w.innerHTML = Array.from({ length: 2*NW + 1 }, (_, i) => lab(i, offW + NW, i => shifted(i - NW, offM))).join('');
+  mini.m.innerHTML = Array.from({ length: 2*NM + 1 }, (_, i) => lab(i, offM + NM, i => shifted(offW, i - NM))).join('');
+}
+const mh = () => mini.w.firstElementChild ? mini.w.firstElementChild.offsetHeight : 30;
+function centerMini(){
+  miniQuiet = Date.now() + 300;
+  mini.w.scrollTop = (offW + NW) * mh(); mini.m.scrollTop = (offM + NM) * mh();
+}
+function syncMini(sel){
+  if (miniBusy.w || miniBusy.m) return;
+  if (sel.toDateString() === miniDate && mBase) return;   // la fecha vino de las rueditas
+  mBase = new Date(sel.getFullYear(), sel.getMonth(), sel.getDate()); offW = 0; offM = 0;
+  miniDate = sel.toDateString(); renderMini(); centerMini();
+}
+for (const [k, el] of Object.entries(mini)){
+  let t = 0;
+  el.addEventListener('scroll', () => {
+    if (Date.now() < miniQuiet) return;
+    miniBusy[k] = true; clearTimeout(t);
+    t = setTimeout(() => {
+      miniBusy[k] = false;
+      const i = Math.round(el.scrollTop / mh());
+      if (k === 'w') offW = Math.max(-NW, Math.min(NW, i - NW)); else offM = Math.max(-NM, Math.min(NM, i - NM));
+      const d = shifted(offW, offM);
+      miniDate = d.toDateString(); renderMini();
+      if (d.toDateString() !== selectedDate().toDateString()) pickDate(d);
+    }, 160);
+  }, { passive: true });
+  el.addEventListener('click', e => { const it = e.target.closest('[data-i]'); if (it) el.scrollTo({ top: +it.dataset.i * mh(), behavior: 'smooth' }); });
+}
+window.miniReady = true;
+syncMini(selectedDate());
+
 window.cityReady = true;
 syncCity();
 $('btnToday').onclick = () => { state.day = null; draw(); };

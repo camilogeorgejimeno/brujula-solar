@@ -8,7 +8,7 @@
 <title>Brújula Solar para Fotógrafos</title>
 <meta name="apple-mobile-web-app-title" content="Brújula Solar">
 <style>
-:root{--bg:#0e0f13;--panel:#17181d;--fg:#ece8df;--mut:#8b8778;--line:#2a2b31;--sun:#ffb23f;--jun:#ff6b4a;--dec:#5aa9ff;--eq:#b6e36b;--today:#ffd27a;--shadow:#ff8a1f;--mark:#ff3344}
+:root{--bg:#0e0f13;--panel:#17181d;--fg:#ece8df;--mut:#8b8778;--line:#2a2b31;--sun:#ffb23f;--jun:#ff6b4a;--dec:#5aa9ff;--eq:#b6e36b;--today:#ffd27a;--shadow:#ff8a1f;--mark:#ff3344;--sol:#ffffff;--north:#ff6b4a}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
 main{max-width:520px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}
@@ -228,9 +228,9 @@ function curves(){
         sep = seasonDate(y, 180, 8, 22), dic = seasonDate(y, 270, 11, 21);
   const at = d => `${fmtD(d)} ${fmtT(d)}`;
   return [
-    { key:'jun', name:'Solsticio de junio', date:jun, color:'var(--jun)', sub: at(jun) },
+    { key:'jun', name:'Solsticio de junio', date:jun, color:'var(--sol)', sol:true, sub: at(jun) },
     { key:'eq',  name:'Equinoccios', date:mar, color:'var(--eq)', sub: `${at(mar)} · ${at(sep)}` },
-    { key:'dec', name:'Solsticio de diciembre', date:dic, color:'var(--dec)', sub: at(dic) },
+    { key:'dec', name:'Solsticio de diciembre', date:dic, color:'var(--sol)', sol:true, sub: at(dic) },
     { key:'today', name: isToday(t) ? 'Hoy' : 'Fecha elegida', date:t, color:'var(--today)', today:true },
   ].map(c => ({ ...c, ...dayPath(c.date.getFullYear(), c.date.getMonth(), c.date.getDate()) }));
 }
@@ -264,7 +264,7 @@ function draw(){
   s += `<line x1="0" y1="${-R}" x2="0" y2="${R}" stroke="var(--line)"/><line x1="${-R}" y1="0" x2="${R}" y2="0" stroke="var(--line)"/>`;
   [['N',0],['E',90],['S',180],['O',270]].forEach(([l, a]) => {
     const r = R + 22, x = r*Math.sin(a*RAD), y = -r*Math.cos(a*RAD);
-    s += `<text x="${x}" y="${y}" transform="rotate(${-rot} ${x} ${y})" text-anchor="middle" dominant-baseline="central" font-size="15" font-weight="700" fill="${l === 'N' ? 'var(--jun)' : 'var(--fg)'}">${l}</text>`;
+    s += `<text x="${x}" y="${y}" transform="rotate(${-rot} ${x} ${y})" text-anchor="middle" dominant-baseline="central" font-size="15" font-weight="700" fill="${l === 'N' ? 'var(--north)' : 'var(--fg)'}">${l}</text>`;
   });
   s += `<text x="4" y="${-R*60/90 - 3}" transform="rotate(${-rot} 4 ${-R*60/90 - 3})" font-size="9" fill="var(--mut)">30°</text>`;
   s += `<text x="4" y="${-R*30/90 - 3}" transform="rotate(${-rot} 4 ${-R*30/90 - 3})" font-size="9" fill="var(--mut)">60°</text>`;
@@ -274,6 +274,16 @@ function draw(){
     for (const ev of [c.rise, c.set]) if (ev){
       const [x, y] = proj(ev.az, 0);
       s += `<circle cx="${x}" cy="${y}" r="${c.today ? 4 : 3}" fill="${c.color}"/>`;
+    }
+    // solsticios: rótulo al final de la línea (donde se pone el sol), hacia adentro del círculo
+    if (c.sol && c.set){
+      // punto final hacia adentro, corrido hacia el lado de afuera de la curva (lado del mediodía)
+      const top = c.pts.reduce((m, p) => p.alt > m.alt ? p : m);
+      const [nx0, ny0] = proj(top.az, top.alt), nl = Math.hypot(nx0, ny0) || 1;
+      const r = R - 24, ex = r*Math.sin(c.set.az*RAD), ey = -r*Math.cos(c.set.az*RAD);
+      const x = ex + nx0/nl*24 + (ex > 0 ? -6 : 6), y = ey + ny0/nl*24;
+      s += `<g transform="rotate(${-rot} ${x.toFixed(1)} ${y.toFixed(1)})"><text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" font-size="10" font-weight="600" fill="var(--sol)">`
+        + `<tspan x="${x.toFixed(1)}" dy="-2">Solsticio</tspan><tspan x="${x.toFixed(1)}" dy="11" font-weight="400" opacity=".8">${fmtD(c.date)}</tspan></text></g>`;
     }
   }
   // sombra: línea que cruza el círculo y sobresale, con flecha en ambos extremos y rótulo

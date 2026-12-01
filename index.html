@@ -39,8 +39,13 @@ details summary{cursor:pointer;padding:6px 0}
 details label{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:6px 0}
 details input[type=number]{width:90px;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit}
 .datebar{display:flex;gap:8px;align-items:center;margin:0 0 4px}
-.datebar input{flex:1;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:9px 10px;font:inherit;font-size:14px;color-scheme:dark}
-.datebar button{flex:0 0 auto;padding:9px 12px}
+.datebar button{flex:0 0 auto;padding:9px 12px;align-self:center}
+.wheels{--h:34px;flex:1;position:relative;display:grid;grid-template-columns:1fr 1.5fr 1.3fr;background:var(--panel);border:1px solid var(--line);border-radius:12px;height:calc(var(--h)*5);overflow:hidden}
+.wheel{overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:calc(var(--h)*2) 0;overscroll-behavior:contain;
+  -webkit-mask-image:linear-gradient(transparent,#000 35%,#000 65%,transparent);mask-image:linear-gradient(transparent,#000 35%,#000 65%,transparent)}
+.wheel::-webkit-scrollbar{display:none}
+.wheel div{height:var(--h);line-height:var(--h);text-align:center;scroll-snap-align:center;font-size:17px;font-variant-numeric:tabular-nums;color:var(--fg);cursor:pointer;user-select:none}
+.wsel{position:absolute;left:6px;right:6px;top:calc(var(--h)*2);height:var(--h);border-radius:8px;background:rgba(255,178,63,.12);border:1px solid rgba(255,178,63,.35);pointer-events:none}
 .locbox{background:var(--panel);border-radius:12px;padding:10px;margin:0 0 12px}
 .locbox .row{gap:8px}
 .locbox button{padding:9px 10px;font-size:13px;background:#1e2026}
@@ -105,9 +110,12 @@ details input[type=number]{width:90px;background:var(--panel);color:var(--fg);bo
 
   <div class="time" style="margin:0 0 2px"><div class="row"><span>Fecha (pasada o futura)</span></div></div>
   <div class="datebar">
-    <button id="dPrev" aria-label="Día anterior">‹</button>
-    <input id="date" type="date" aria-label="Fecha">
-    <button id="dNext" aria-label="Día siguiente">›</button>
+    <div class="wheels" aria-label="Fecha">
+      <div class="wheel" id="wD" aria-label="Día"></div>
+      <div class="wheel" id="wM" aria-label="Mes"></div>
+      <div class="wheel" id="wY" aria-label="Año"></div>
+      <div class="wsel"></div>
+    </div>
     <button id="btnToday">Hoy</button>
   </div>
   <div class="time">
@@ -323,8 +331,7 @@ function draw(){
   $('sHead').textContent = head == null ? '—' : `${Math.round(head)}° ${card(head)}${!compassOn && head != null ? ' 🔒' : ''}`;
   $('tLabel').textContent = (state.live ? 'Ahora · ' : '') + fmtT(sel);
   $('tTitle').textContent = isToday(sel) ? 'Hora de hoy' : 'Hora · ' + sel.toLocaleDateString('es-CO', { weekday:'short', day:'numeric', month:'short', year:'numeric' });
-  const iso = `${sel.getFullYear()}-${String(sel.getMonth()+1).padStart(2,'0')}-${String(sel.getDate()).padStart(2,'0')}`;
-  if ($('date').value !== iso) $('date').value = iso;
+  if (window.wheelsReady) syncWheels(sel);
   $('btnToday').classList.toggle('on', isToday(sel));
   if (state.live) $('slider').value = sel.getHours()*60 + sel.getMinutes();
 
@@ -498,15 +505,6 @@ $('slider').addEventListener('input', e => {
   $('btnNow').classList.remove('on'); draw();
 });
 $('btnNow').onclick = () => { state.live = true; state.day = null; $('btnNow').classList.add('on'); draw(); };
-$('date').addEventListener('change', e => {
-  const [y, m, d] = e.target.value.split('-').map(Number);
-  if (!y) return;
-  const now = new Date();
-  state.day = { y, m: m-1, d };
-  if (state.live){ state.minutes = now.getHours()*60 + now.getMinutes(); }
-  state.live = false; $('btnNow').classList.remove('on');
-  $('slider').value = state.minutes; draw();
-});
 function pickDate(dt){
   const now = new Date();
   state.day = { y: dt.getFullYear(), m: dt.getMonth(), d: dt.getDate() };
@@ -514,9 +512,57 @@ function pickDate(dt){
   state.live = false; $('btnNow').classList.remove('on');
   $('slider').value = state.minutes; draw();
 }
-const shiftDay = n => { const d = selectedDate(); d.setDate(d.getDate() + n); pickDate(d); };
-$('dPrev').onclick = () => shiftDay(-1);
-$('dNext').onclick = () => shiftDay(1);
+
+/* ---------- Dial de fecha: día · mes · año ---------- */
+const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const Y0 = new Date().getFullYear() - 100, Y1 = new Date().getFullYear() + 100;
+const wheels = { d: $('wD'), m: $('wM'), y: $('wY') };
+const itemH = () => wheels.d.firstElementChild ? wheels.d.firstElementChild.offsetHeight : 34;
+const daysIn = (y, m) => new Date(y, m + 1, 0).getDate();
+function fill(el, labels){ el.innerHTML = labels.map((t, i) => `<div data-i="${i}">${t}</div>`).join(''); }
+fill(wheels.m, MESES);
+fill(wheels.y, Array.from({ length: Y1 - Y0 + 1 }, (_, i) => Y0 + i));
+let daysLen = 0;
+function fillDays(n){ if (n !== daysLen){ fill(wheels.d, Array.from({ length: n }, (_, i) => i + 1)); daysLen = n; } }
+fillDays(31);
+
+const busy = { d: false, m: false, y: false };      // el usuario está girando esa rueda
+let quietUntil = 0;                                  // ignora los scroll que hace el programa
+const idxOf = el => Math.round(el.scrollTop / itemH());
+function setIdx(el, i){
+  const top = i * itemH();
+  if (Math.abs(el.scrollTop - top) > 1){ quietUntil = Date.now() + 250; el.scrollTop = top; }
+}
+function syncWheels(d){
+  if (busy.d || busy.m || busy.y) return;
+  fillDays(daysIn(d.getFullYear(), d.getMonth()));
+  setIdx(wheels.d, d.getDate() - 1);
+  setIdx(wheels.m, d.getMonth());
+  setIdx(wheels.y, d.getFullYear() - Y0);
+}
+function readWheels(){
+  const y = Y0 + Math.min(idxOf(wheels.y), Y1 - Y0), m = Math.min(idxOf(wheels.m), 11);
+  const nd = daysIn(y, m);
+  const d = Math.min(idxOf(wheels.d) + 1, nd);
+  return new Date(y, m, d);
+}
+for (const [k, el] of Object.entries(wheels)){
+  let t = 0;
+  el.addEventListener('scroll', () => {
+    if (Date.now() < quietUntil) return;
+    busy[k] = true; clearTimeout(t);
+    t = setTimeout(() => {
+      busy[k] = false;
+      const dt = readWheels();
+      const cur = selectedDate();
+      if (dt.toDateString() !== cur.toDateString()) pickDate(dt); else syncWheels(cur);
+    }, 140);
+  }, { passive: true });
+  // tocar un valor lo centra
+  el.addEventListener('click', e => { const it = e.target.closest('[data-i]'); if (it) el.scrollTo({ top: +it.dataset.i * itemH(), behavior: 'smooth' }); });
+}
+window.wheelsReady = true;
+syncWheels(selectedDate());
 $('btnToday').onclick = () => { state.day = null; draw(); };
 $('decl').addEventListener('change', draw);
 setInterval(() => { if (state.live) draw(); }, 30000);

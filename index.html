@@ -15,7 +15,7 @@ header{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 h1{font-size:19px;font-weight:600;margin:0;letter-spacing:.02em}
 #loc{color:var(--mut);font-size:12px;text-align:right}
 .dialwrap{position:relative;width:100%;aspect-ratio:1;margin:10px 0 4px}
-svg{width:100%;height:100%;display:block;overflow:visible;touch-action:none;cursor:crosshair}
+svg{width:100%;height:100%;display:block;overflow:visible;cursor:pointer}
 text{font-family:inherit}
 .row{display:flex;gap:8px;align-items:center}
 button{flex:1;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:11px 12px;font:inherit;font-size:14px}
@@ -278,22 +278,20 @@ function draw(){
   } else {
     s += `<circle cx="${sx}" cy="${sy}" r="7" fill="none" stroke="var(--sun)" stroke-width="2" stroke-dasharray="2 2"/>`;
   }
-  // marca del usuario: ángulo desde el norte
+  // marca estilo iPhone: arco rojo en el borde entre el rumbo fijado y hacia donde apuntas
   if (state.mark != null){
-    const m = state.mark, rr = 46, big = m > 180 ? 1 : 0;
-    const off = m <= 180 ? m : 360 - m;              // cuánto se aleja del norte
-    const sweep = m <= 180 ? 1 : 0, la = 0;
-    const ax = rr*Math.sin(m*RAD), ay = -rr*Math.cos(m*RAD);
-    s += `<path d="M0,${-rr} A${rr},${rr} 0 ${la} ${sweep} ${ax.toFixed(1)},${ay.toFixed(1)}" fill="none" stroke="var(--mark)" stroke-width="3"/>`;
-    s += `<line x1="0" y1="0" x2="0" y2="${-R}" stroke="var(--mark)" stroke-width="1.5" stroke-dasharray="4 3" opacity=".7"/>`;
-    s += `<line x1="0" y1="0" x2="${(R*Math.sin(m*RAD)).toFixed(1)}" y2="${(-R*Math.cos(m*RAD)).toFixed(1)}" stroke="var(--mark)" stroke-width="3" stroke-linecap="round"/>`;
-    s += `<circle cx="${(R*Math.sin(m*RAD)).toFixed(1)}" cy="${(-R*Math.cos(m*RAD)).toFixed(1)}" r="5" fill="var(--mark)"/>`;
-    const half = m <= 180 ? m/2 : m + off/2, lr = rr + 18;
-    const lx = lr*Math.sin(half*RAD), ly = -lr*Math.cos(half*RAD);
-    s += `<g transform="rotate(${-rot} ${lx.toFixed(1)} ${ly.toFixed(1)})"><rect x="${(lx-19).toFixed(1)}" y="${(ly-10).toFixed(1)}" width="38" height="20" rx="6" fill="var(--mark)"/>`;
-    s += `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="700" fill="#fff">${Math.round(off)}°</text></g>`;
+    const ref = state.mark, cur = head == null ? 0 : head, rr = R + 5;
+    let dv = cur - ref; if (dv > 180) dv -= 360; if (dv < -180) dv += 360;
+    const pt = a => `${(rr*Math.sin(a*RAD)).toFixed(1)},${(-rr*Math.cos(a*RAD)).toFixed(1)}`;
+    if (Math.abs(dv) >= 0.5) s += `<path d="M${pt(ref)} A${rr},${rr} 0 0 ${dv > 0 ? 1 : 0} ${pt(ref + dv)}" fill="none" stroke="var(--mark)" stroke-width="7"/>`;
+    s += `<g transform="rotate(${ref})"><path d="M0,${-R+1} L-6,${-R-13} L6,${-R-13} Z" fill="var(--mark)"/></g>`;
   }
   s += `<circle r="3" fill="var(--fg)"/></g>`;
+  if (state.mark != null){
+    const cur = head == null ? 0 : head;
+    let dv = cur - state.mark; if (dv > 180) dv -= 360; if (dv < -180) dv += 360;
+    s += `<text x="0" y="-150" text-anchor="middle" font-size="15" font-weight="700" fill="var(--mark)">${Math.round(Math.abs(dv))}°</text>`;
+  }
   $('dial').innerHTML = s;
 
   $('sAz').textContent = `${Math.round(sun.az)}° ${card(sun.az)}`;
@@ -413,26 +411,17 @@ $('btnCompass').onclick = async () => {
   } catch(err){ $('msg').textContent = 'No se pudo activar la brújula.'; }
 };
 
-/* ---------- Marca con el dedo ---------- */
-function markFrom(ev){
-  const svg = $('sky'), pt = svg.createSVGPoint();
-  pt.x = ev.clientX; pt.y = ev.clientY;
-  const p = pt.matrixTransform(svg.getScreenCTM().inverse());
-  if (Math.hypot(p.x, p.y) < 22) return 'clear';
-  const screenAz = (Math.atan2(p.x, -p.y)*DEG + 360) % 360;
-  return (screenAz + (state.heading || 0)) % 360;     // pasa de pantalla a mapa (norte real)
-}
-function setMark(v){
-  if (v === 'clear'){ state.mark = null; $('msg').textContent = ''; draw(); return; }
-  state.mark = v;
-  const off = v <= 180 ? v : 360 - v;
-  $('msg').innerHTML = `<span style="color:var(--mark)">● ${Math.round(off)}° al ${v <= 180 ? 'este' : 'oeste'} del norte · rumbo ${Math.round(v)}° ${card(v)}</span> · toca el centro para borrar`;
+/* ---------- Marca con el dedo (como la brújula del iPhone) ---------- */
+// Tocar fija el rumbo al que apuntas; al girar, el arco rojo muestra cuánto te desvías. Tocar otra vez la quita.
+$('sky').addEventListener('click', () => {
+  if (state.mark != null){ state.mark = null; $('msg').textContent = ''; }
+  else {
+    state.mark = state.heading == null ? 0 : state.heading;
+    $('msg').innerHTML = `<span style="color:var(--mark)">Rumbo fijado: ${Math.round(state.mark)}° ${card(state.mark)}</span> · toca otra vez para quitarlo`
+      + (state.heading == null ? '<br>Activa la brújula para ver la desviación al girar.' : '');
+  }
   draw();
-}
-let dragging = false;
-$('sky').addEventListener('pointerdown', e => { dragging = true; $('sky').setPointerCapture(e.pointerId); setMark(markFrom(e)); });
-$('sky').addEventListener('pointermove', e => { if (dragging){ const v = markFrom(e); if (v !== 'clear') setMark(v); } });
-['pointerup','pointercancel'].forEach(t => $('sky').addEventListener(t, () => dragging = false));
+});
 
 /* ---------- Bloqueo: congela el giro del mapa ---------- */
 $('btnLock').onclick = () => {

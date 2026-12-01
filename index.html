@@ -301,10 +301,12 @@ function draw(){
     s += `<line x1="0" y1="${MAX}" x2="0" y2="${-MAX}" stroke="var(--shadow)" stroke-width="1.5" stroke-dasharray="3 5" opacity=".55"/>`;
     for (let k = 1; k*UNIT <= MAX - 4; k++)
       s += `<line x1="-5" y1="${-k*UNIT}" x2="5" y2="${-k*UNIT}" stroke="var(--shadow)" stroke-width="1.5" opacity=".6"/>`;
-    s += `<line x1="0" y1="0" x2="0" y2="${-(Ls - 6)}" stroke="var(--shadow)" stroke-width="5" stroke-linecap="round"/>`;
-    s += `<path d="M0,${-Ls-8} L-8,${-Ls+5} L8,${-Ls+5} Z" fill="var(--shadow)"/>`;
+    // sombra de la personita: cuerpo alargado desde los pies y la cabeza al final
+    const hw = 5, hr = 6;
+    s += `<path d="M${-hw},0 L${-hw*0.8},${-(Ls - hr)} L${hw*0.8},${-(Ls - hr)} L${hw},0 Z" fill="var(--shadow)" opacity=".8"/>`;
+    s += `<circle cx="0" cy="${-Ls}" r="${hr}" fill="var(--shadow)" opacity=".8"/>`;
     const screenAng = ((saz + rot) % 360 + 360) % 360, flip = screenAng > 180;
-    const ty = -Math.max(Ls/2, 0), tx = flip ? 16 : -16;
+    const ty = -Math.max(Ls/2, 0), tx = flip ? 19 : -19;
     if (Ls > 70)
       s += `<text x="${tx}" y="${ty}" transform="rotate(${flip ? 90 : -90} ${tx} ${ty})" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="600" fill="var(--shadow)" letter-spacing=".04em">sombra ${capped ? '>' : ''}${ratio.toFixed(1)}×</text>`;
     s += `</g>`;
@@ -325,7 +327,13 @@ function draw(){
     if (Math.abs(dv) >= 0.5) s += `<path d="M${pt(ref)} A${rr},${rr} 0 0 ${dv > 0 ? 1 : 0} ${pt(ref + dv)}" fill="none" stroke="var(--mark)" stroke-width="7"/>`;
     s += `<g transform="rotate(${ref})"><path d="M0,${-R+1} L-6,${-R-13} L6,${-R-13} Z" fill="var(--mark)"/></g>`;
   }
-  s += `<circle r="3" fill="var(--fg)"/></g>`;
+  s += `</g>`;
+  // personita parada en el centro: siempre derecha en la pantalla
+  s += `<g stroke="#0e0f13" stroke-width="0.9" fill="var(--fg)" transform="translate(0,5) scale(1.45)">
+    <circle cx="0" cy="-27" r="4.2"/>
+    <path d="M-4.5,-22 h9 l1.8,9.5 h-2.6 l-1,-5.5 v13 h-3 v-8 h-0.4 v8 h-3 v-13 l-1,5.5 h-2.6 Z"/>
+  </g>
+  <ellipse cx="0" cy="0" rx="5" ry="2" fill="var(--fg)" opacity=".5"/>`;
   if (state.mark != null){
     const cur = head == null ? 0 : head;
     let dv = cur - state.mark; if (dv > 180) dv -= 360; if (dv < -180) dv += 360;

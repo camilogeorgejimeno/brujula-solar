@@ -82,7 +82,7 @@ details input[type=number]{width:90px;background:var(--panel);color:var(--fg);bo
   </header>
 
   <div class="dialrow">
-  <div class="mini"><span>Semanas</span><div class="mw"><div class="wheel" id="mW"></div><div class="wsel"></div></div></div>
+  <div class="mini"><span>Días</span><div class="mw"><div class="wheel" id="mW"></div><div class="wsel"></div></div></div>
   <div class="dialwrap">
     <svg id="sky" viewBox="-200 -200 400 400" aria-label="Mapa del cielo">
       <g id="dial"></g>
@@ -638,32 +638,30 @@ wC.addEventListener('scroll', () => {
   }, 180);
 }, { passive: true });
 wC.addEventListener('click', e => { const it = e.target.closest('[data-i]'); if (it) wC.scrollTo({ top: +it.dataset.i * itemH(), behavior: 'smooth' }); });
-/* ---------- Rueditas de semanas y meses (al lado de la brújula) ---------- */
+/* ---------- Rueditas de días (izquierda) y meses (derecha) al lado de la brújula ---------- */
 const MES3 = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
-const NW = 52, NM = 24;
+const NM = 24;                                   // meses hacia atrás y hacia adelante
 const mini = { w: $('mW'), m: $('mM') };
-let mBase = null, offW = 0, offM = 0, miniDate = '', miniQuiet = 0;
+let mBase = null, offM = 0, mDay = 1, miniDate = '', miniQuiet = 0;
 const miniBusy = { w: false, m: false };
-function shifted(w, m){
-  const b = mBase, y = b.getFullYear(), mo = b.getMonth() + m;
-  const d = new Date(y, mo, Math.min(b.getDate(), daysIn(y + Math.floor(mo/12), ((mo % 12) + 12) % 12)));
-  d.setDate(d.getDate() + 7*w); return d;
-}
-const short = d => `${d.getDate()} ${MES3[d.getMonth()]}`;
+const ym = o => { const t = mBase.getFullYear()*12 + mBase.getMonth() + o; return [Math.floor(t/12), t % 12]; };
+function shifted(){ const [y, m] = ym(offM); return new Date(y, m, Math.min(mDay, daysIn(y, m))); }
 function renderMini(){
-  const lab = (k, cur, f) => `<div data-i="${k}"${k === cur ? ' class="c"' : ''}>${short(f(k))}</div>`;
-  mini.w.innerHTML = Array.from({ length: 2*NW + 1 }, (_, i) => lab(i, offW + NW, i => shifted(i - NW, offM))).join('');
-  mini.m.innerHTML = Array.from({ length: 2*NM + 1 }, (_, i) => lab(i, offM + NM, i => shifted(offW, i - NM))).join('');
+  const [y, m] = ym(offM), n = daysIn(y, m), d = Math.min(mDay, n);
+  mini.w.innerHTML = Array.from({ length: n }, (_, i) => `<div data-i="${i}"${i + 1 === d ? ' class="c"' : ''}>${i + 1} ${MES3[m]}</div>`).join('');
+  mini.m.innerHTML = Array.from({ length: 2*NM + 1 }, (_, i) => { const [, mm] = ym(i - NM);
+    return `<div data-i="${i}"${i - NM === offM ? ' class="c"' : ''}>${MES3[mm]}</div>`; }).join('');
 }
 const mh = () => mini.w.firstElementChild ? mini.w.firstElementChild.offsetHeight : 30;
 function centerMini(){
   miniQuiet = Date.now() + 300;
-  mini.w.scrollTop = (offW + NW) * mh(); mini.m.scrollTop = (offM + NM) * mh();
+  const [y, m] = ym(offM);
+  mini.w.scrollTop = (Math.min(mDay, daysIn(y, m)) - 1) * mh(); mini.m.scrollTop = (offM + NM) * mh();
 }
 function syncMini(sel){
   if (miniBusy.w || miniBusy.m) return;
   if (sel.toDateString() === miniDate && mBase) return;   // la fecha vino de las rueditas
-  mBase = new Date(sel.getFullYear(), sel.getMonth(), sel.getDate()); offW = 0; offM = 0;
+  mBase = new Date(sel.getFullYear(), sel.getMonth(), 1); offM = 0; mDay = sel.getDate();
   miniDate = sel.toDateString(); renderMini(); centerMini();
 }
 for (const [k, el] of Object.entries(mini)){
@@ -674,9 +672,10 @@ for (const [k, el] of Object.entries(mini)){
     t = setTimeout(() => {
       miniBusy[k] = false;
       const i = Math.round(el.scrollTop / mh());
-      if (k === 'w') offW = Math.max(-NW, Math.min(NW, i - NW)); else offM = Math.max(-NM, Math.min(NM, i - NM));
-      const d = shifted(offW, offM);
+      if (k === 'w') mDay = Math.max(1, i + 1); else offM = Math.max(-NM, Math.min(NM, i - NM));
+      const d = shifted();
       miniDate = d.toDateString(); renderMini();
+      if (k === 'm') centerMini();                  // la lista de días cambia de largo con el mes
       if (d.toDateString() !== selectedDate().toDateString()) pickDate(d);
     }, 160);
   }, { passive: true });

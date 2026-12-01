@@ -296,12 +296,13 @@ function draw(){
   // escala: un objeto en el centro mide UNIT; su sombra mide UNIT × (1 / tan(altura del sol))
   if (sun.alt > 0){
     const saz = (sun.az + 180) % 360, UNIT = 45, MAX = R + 16;
-    const ratio = 1/Math.tan(sun.alt*RAD), Ls = Math.max(12, Math.min(MAX, UNIT*ratio)), capped = UNIT*ratio > MAX;
+    const ratio = 1/Math.tan(sun.alt*RAD), Ls = Math.max(6, Math.min(MAX, UNIT*ratio)), capped = UNIT*ratio > MAX;
     s += `<g transform="rotate(${saz} 0 0)">`;
-    // línea en los dos sentidos desde el centro, con flecha en cada punta; el largo es el de la sombra
-    s += `<line x1="0" y1="${Ls - 6}" x2="0" y2="${-(Ls - 6)}" stroke="var(--shadow)" stroke-width="4" stroke-linecap="round"/>`;
+    s += `<line x1="0" y1="${MAX}" x2="0" y2="${-MAX}" stroke="var(--shadow)" stroke-width="1.5" stroke-dasharray="3 5" opacity=".55"/>`;
+    for (let k = 1; k*UNIT <= MAX - 4; k++)
+      s += `<line x1="-5" y1="${-k*UNIT}" x2="5" y2="${-k*UNIT}" stroke="var(--shadow)" stroke-width="1.5" opacity=".6"/>`;
+    s += `<line x1="0" y1="0" x2="0" y2="${-(Ls - 6)}" stroke="var(--shadow)" stroke-width="5" stroke-linecap="round"/>`;
     s += `<path d="M0,${-Ls-8} L-8,${-Ls+5} L8,${-Ls+5} Z" fill="var(--shadow)"/>`;
-    s += `<path d="M0,${Ls+8} L-8,${Ls-5} L8,${Ls-5} Z" fill="var(--shadow)"/>`;
     const screenAng = ((saz + rot) % 360 + 360) % 360, flip = screenAng > 180;
     const ty = -Math.max(Ls/2, 0), tx = flip ? 16 : -16;
     if (Ls > 70)

@@ -15,3 +15,5 @@ Notas: la brújula del teléfono marca el norte magnético, y el valor de declin
 - Flecha anaranjada: dirección y largo de la sombra de un objeto en el centro; se alarga y acorta con la hora. Las rayitas del eje marcan 1×, 2×, 3× la altura del objeto.
 - Ubicación por GPS al abrir (o con el botón): lugar, coordenadas, altura en metros y precisión. Si el teléfono no da permiso, la app explica cómo activarlo.
 - Selector de fecha, y fechas y horas de equinoccios y solsticios calculadas para el año elegido (margen de unos 15 minutos).
+
+**Países y ciudades:** `ciudades.json` trae 246 países y unas 8.000 ciudades (las principales de cada país; en Colombia también pueblos como Salento, Villa de Leyva, Barichara o Jardín). Datos de [GeoNames](https://www.geonames.org/) (CC BY 4.0), vía el paquete `all-the-cities`.

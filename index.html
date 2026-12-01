@@ -42,8 +42,11 @@ input[type=range]{width:100%;accent-color:var(--sun);margin:8px 0 0}
   -webkit-mask-image:linear-gradient(transparent,#000 35%,#000 65%,transparent);mask-image:linear-gradient(transparent,#000 35%,#000 65%,transparent)}
 .wheel::-webkit-scrollbar{display:none}
 .wheel div{height:var(--h);line-height:var(--h);text-align:center;scroll-snap-align:center;font-size:17px;font-variant-numeric:tabular-nums;color:var(--fg);cursor:pointer;user-select:none}
-.cwheel{grid-template-columns:1fr;margin-top:8px;flex:none}
-.cwheel .wheel div{font-size:16px;text-align:left;padding:0 16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cwheel{grid-template-columns:1fr 1fr;margin-top:8px;flex:none}
+.cwheel .wheel div{font-size:15px;text-align:left;padding:0 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cwheel .wheel + .wheel{border-left:1px solid var(--line)}
+.cwhead{display:grid;grid-template-columns:1fr 1fr;margin-top:10px;font-size:10px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
+.cwhead span{padding-left:13px}
 .cwheel .wheel div small{color:var(--mut);font-size:12px;margin-left:6px}
 .wsel{position:absolute;left:6px;right:6px;top:calc(var(--h)*2);height:var(--h);border-radius:8px;background:rgba(255,178,63,.12);border:1px solid rgba(255,178,63,.35);pointer-events:none}
 .locbox{background:var(--panel);border-radius:12px;padding:10px;margin:0 0 12px}
@@ -114,8 +117,10 @@ input[type=range]{width:100%;accent-color:var(--sun);margin:8px 0 0}
       <button id="btnGps">📍 Detectar con GPS</button>
     </div>
     <div id="gpsHelp"></div>
-    <div class="wheels cwheel" aria-label="Ciudad">
-      <div class="wheel" id="wC"></div>
+    <div class="cwhead"><span>País</span><span>Ciudad</span></div>
+    <div class="wheels cwheel" aria-label="País y ciudad" style="margin-top:4px">
+      <div class="wheel" id="wP" aria-label="País"></div>
+      <div class="wheel" id="wC" aria-label="Ciudad"></div>
       <div class="wsel"></div>
     </div>
   </div>
@@ -506,50 +511,72 @@ function pickDate(dt){
 /* ---------- Utilidades de las ruedas ---------- */
 const daysIn = (y, m) => new Date(y, m + 1, 0).getDate();
 function fill(el, labels){ el.innerHTML = labels.map((t, i) => `<div data-i="${i}">${t}</div>`).join(''); }
-const itemH = () => { const f = $('wC').firstElementChild; return f ? f.offsetHeight : 34; };
+const itemH = () => { const f = $('wP').firstElementChild; return f ? f.offsetHeight : 34; };
 const idxOf = el => Math.round(el.scrollTop / itemH());
 
-/* ---------- Dial de ciudades ---------- */
-const CIUDADES = [
-  ['Bogotá','Colombia',4.7110,-74.0721],['Medellín','Colombia',6.2442,-75.5812],['Cali','Colombia',3.4516,-76.5320],
-  ['Barranquilla','Colombia',10.9685,-74.7813],['Cartagena','Colombia',10.3910,-75.4794],['Santa Marta','Colombia',11.2408,-74.1990],
-  ['Bucaramanga','Colombia',7.1193,-73.1227],['Cúcuta','Colombia',7.8939,-72.5078],['Pereira','Colombia',4.8133,-75.6961],
-  ['Manizales','Colombia',5.0703,-75.5138],['Armenia','Colombia',4.5339,-75.6811],['Salento','Colombia',4.6378,-75.5708],
-  ['Ibagué','Colombia',4.4389,-75.2322],['Villavicencio','Colombia',4.1420,-73.6266],['Tunja','Colombia',5.5353,-73.3678],
-  ['Villa de Leyva','Colombia',5.6333,-73.5236],['Guatapé','Colombia',6.2333,-75.1667],['Neiva','Colombia',2.9273,-75.2819],
-  ['Popayán','Colombia',2.4448,-76.6147],['Pasto','Colombia',1.2136,-77.2811],['Montería','Colombia',8.7479,-75.8814],
-  ['Valledupar','Colombia',10.4631,-73.2532],['Riohacha','Colombia',11.5444,-72.9072],['Quibdó','Colombia',5.6947,-76.6611],
-  ['San Andrés','Colombia',12.5847,-81.7006],['Leticia','Colombia',-4.2153,-69.9406],
-  ['Ciudad de Panamá','Panamá',8.9824,-79.5199],['Quito','Ecuador',-0.1807,-78.4678],['Lima','Perú',-12.0464,-77.0428],
-  ['Ciudad de México','México',19.4326,-99.1332],['La Habana','Cuba',23.1136,-82.3666],['Santiago','Chile',-33.4489,-70.6693],
-  ['Buenos Aires','Argentina',-34.6037,-58.3816],['São Paulo','Brasil',-23.5505,-46.6333],['Río de Janeiro','Brasil',-22.9068,-43.1729],
-  ['Miami','EE. UU.',25.7617,-80.1918],['Nueva York','EE. UU.',40.7128,-74.0060],['Los Ángeles','EE. UU.',34.0522,-118.2437],
-  ['Madrid','España',40.4168,-3.7038],['Barcelona','España',41.3874,2.1686],['París','Francia',48.8566,2.3522],
-  ['Londres','Reino Unido',51.5074,-0.1278],['Milán','Italia',45.4642,9.1900],['Roma','Italia',41.9028,12.4964],
-  ['Berlín','Alemania',52.5200,13.4050],['Reikiavik','Islandia',64.1466,-21.9426],['Marrakech','Marruecos',31.6295,-7.9811],
-  ['Ciudad del Cabo','Sudáfrica',-33.9249,18.4241],['Tokio','Japón',35.6762,139.6503],['Sídney','Australia',-33.8688,151.2093],
-];
-const wC = $('wC');
-fill(wC, ['📍 Mi ubicación (GPS)', ...CIUDADES.map(c => `${c[0]} <small>${c[1]}</small>`)]);
-let cityBusy = false, cityQuiet = 0, cityT = 0;
-function syncCity(){
-  if (cityBusy) return;
-  const i = CIUDADES.findIndex(c => Math.abs(c[2] - state.lat) < 1e-3 && Math.abs(c[3] - state.lon) < 1e-3);
-  const top = (i < 0 ? 0 : i + 1) * itemH();
-  if (Math.abs(wC.scrollTop - top) > 1){ cityQuiet = Date.now() + 300; wC.scrollTop = top; }
+/* ---------- Diales de país y ciudad (datos: ciudades.json, GeoNames) ---------- */
+const wP = $('wP'), wC = $('wC');
+const nombrePais = (() => { try { const dn = new Intl.DisplayNames(['es'], { type: 'region' }); return cc => dn.of(cc) || cc; } catch(e){ return cc => cc; } })();
+let MUNDO = null, PAISES = [], pIdx = 0, cityBusy = false, cityQuiet = 0;
+const col = new Intl.Collator('es');
+function fillCities(){
+  const list = MUNDO[PAISES[pIdx]];
+  fill(wC, list.map(c => c[0]));
 }
-wC.addEventListener('scroll', () => {
-  if (Date.now() < cityQuiet) return;
-  cityBusy = true; clearTimeout(cityT);
-  cityT = setTimeout(() => {
-    cityBusy = false;
-    const i = idxOf(wC);
-    if (i === 0) gps();
-    else { const c = CIUDADES[Math.min(i, CIUDADES.length) - 1];
-           if (Math.abs(c[2] - state.lat) > 1e-4 || Math.abs(c[3] - state.lon) > 1e-4){ gpsHelp(null); $('locAcc').textContent = ''; setLoc({ lat: c[2], lon: c[3], name: `${c[0]}, ${c[1]}` }); } }
-  }, 180);
-}, { passive: true });
-wC.addEventListener('click', e => { const it = e.target.closest('[data-i]'); if (it) wC.scrollTo({ top: +it.dataset.i * itemH(), behavior: 'smooth' }); });
+function pickCity(ci){
+  const cc = PAISES[pIdx], c = MUNDO[cc][ci]; if (!c) return;
+  if (Math.abs(c[1] - state.lat) > 1e-4 || Math.abs(c[2] - state.lon) > 1e-4){
+    gpsHelp(null); $('locAcc').textContent = '';
+    setLoc({ lat: c[1], lon: c[2], name: `${c[0]}, ${nombrePais(cc)}` });
+  }
+}
+// pone los diales en la ciudad más cercana a la ubicación actual, sin cambiarla
+function syncCity(){
+  if (!MUNDO || cityBusy) return;
+  let best = null, bd = 1e9;
+  for (const cc of PAISES) MUNDO[cc].forEach((c, i) => {
+    const d = (c[1] - state.lat)**2 + ((c[2] - state.lon)*Math.cos(state.lat*RAD))**2;
+    if (d < bd){ bd = d; best = [cc, i]; }
+  });
+  if (!best) return;
+  const np = PAISES.indexOf(best[0]);
+  cityQuiet = Date.now() + 400;
+  if (np !== pIdx){ pIdx = np; fillCities(); }
+  wP.scrollTop = pIdx * itemH(); wC.scrollTop = best[1] * itemH();
+}
+function onWheel(el, fn){
+  let t = 0;
+  el.addEventListener('scroll', () => {
+    if (!MUNDO || Date.now() < cityQuiet) return;   // ignora el movimiento mientras carga o si lo hizo el programa
+    cityBusy = true; clearTimeout(t);
+    t = setTimeout(() => { cityBusy = false; fn(idxOf(el)); }, 180);
+  }, { passive: true });
+  el.addEventListener('click', e => { const it = e.target.closest('[data-i]'); if (it) el.scrollTo({ top: +it.dataset.i * itemH(), behavior: 'smooth' }); });
+}
+onWheel(wP, i => {
+  i = Math.max(0, Math.min(PAISES.length - 1, i));
+  if (i === pIdx) return;
+  pIdx = i; fillCities();
+  // primera ciudad = la más poblada (la capital o la principal)
+  const list = MUNDO[PAISES[pIdx]], top = list.top || 0;
+  cityQuiet = Date.now() + 300; wC.scrollTop = top * itemH();
+  pickCity(top);
+});
+onWheel(wC, i => pickCity(Math.max(0, Math.min(MUNDO[PAISES[pIdx]].length - 1, i))));
+fill(wP, ['Cargando…']);
+fetch('ciudades.json').then(r => r.json()).then(data => {
+  MUNDO = {};
+  for (const [cc, list] of Object.entries(data)){
+    const first = list[0];                            // viene ordenada por población
+    const sorted = list.slice().sort((a, b) => col.compare(a[0], b[0]));
+    sorted.top = sorted.indexOf(first);
+    MUNDO[cc] = sorted;
+  }
+  PAISES = Object.keys(MUNDO).sort((a, b) => col.compare(nombrePais(a), nombrePais(b)));
+  fill(wP, PAISES.map(nombrePais));
+  pIdx = PAISES.indexOf('CO'); fillCities();
+  syncCity();
+}).catch(() => fill(wP, ['Sin conexión']));
 /* ---------- Rueditas de días (izquierda) y meses (derecha) al lado de la brújula ---------- */
 const MES3 = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
 const NM = 24;                                   // meses hacia atrás y hacia adelante

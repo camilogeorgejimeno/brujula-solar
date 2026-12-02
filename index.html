@@ -8,7 +8,11 @@
 <title>Brújula Solar para Fotógrafos</title>
 <meta name="apple-mobile-web-app-title" content="Brújula Solar">
 <style>
-:root{--bg:#0e0f13;--panel:#17181d;--fg:#ece8df;--mut:#8b8778;--line:#2a2b31;--sun:#ffb23f;--jun:#ff6b4a;--dec:#5aa9ff;--eq:#b6e36b;--today:#ffd27a;--shadow:#ff8a1f;--mark:#ff3344;--sol:#ffffff;--north:#ff6b4a}
+:root{--bg:#0e0f13;--panel:#17181d;--fg:#ece8df;--mut:#8b8778;--line:#2a2b31;--sun:#ffb23f;--jun:#ff6b4a;--dec:#5aa9ff;--eq:#b6e36b;--today:#ffd27a;--shadow:#ff8a1f;--mark:#ff3344;--sol:#ffffff;--north:#ff6b4a;--dial:#121318;--btn:#1e2026;color-scheme:dark}
+:root[data-theme=light]{--bg:#f3f0e8;--panel:#ffffff;--fg:#1f1d1a;--mut:#756f66;--line:#d9d3c6;--sun:#d98200;--eq:#4f9a14;--today:#e09a00;--shadow:#e0600a;--mark:#e0142c;--sol:#3b3b3b;--north:#d23d1a;--dial:#fbf9f4;--btn:#f1ede4;color-scheme:light}
+:root[data-theme=light] .wsel{background:rgba(217,130,0,.10);border-color:rgba(217,130,0,.45)}
+#btnTheme{flex:0 0 auto;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:5px 10px;font-size:15px;line-height:1;color:var(--fg)}
+.hdr-r{display:flex;align-items:center;gap:8px}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
 main{max-width:520px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}
@@ -51,7 +55,7 @@ input[type=range]{width:100%;accent-color:var(--sun);margin:8px 0 0}
 .wsel{position:absolute;left:6px;right:6px;top:calc(var(--h)*2);height:var(--h);border-radius:8px;background:rgba(255,178,63,.12);border:1px solid rgba(255,178,63,.35);pointer-events:none}
 .locbox{background:var(--panel);border-radius:12px;padding:10px;margin:0 0 12px}
 .locbox .row{gap:8px}
-.locbox button{padding:9px 10px;font-size:13px;background:#1e2026}
+.locbox button{padding:9px 10px;font-size:13px;background:var(--btn)}
 #locName{margin:0 0 8px}
 #locTitle{font-size:15px;font-weight:600}
 .locgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
@@ -70,7 +74,7 @@ input[type=range]{width:100%;accent-color:var(--sun);margin:8px 0 0}
 <main>
   <header>
     <h1>Brújula Solar <span style="color:var(--sun);font-weight:400">para Fotógrafos</span></h1>
-    <div id="loc">Ubicando…</div>
+    <div class="hdr-r"><div id="loc">Ubicando…</div><button id="btnTheme" aria-label="Cambiar a colores claros">☀︎</button></div>
   </header>
 
   <div class="dialrow">
@@ -94,6 +98,7 @@ input[type=range]{width:100%;accent-color:var(--sun);margin:8px 0 0}
     <button id="btnCompass">Activar brújula</button>
     <button id="btnNow" class="on">Ahora</button>
   </div>
+  <button id="btnCam" style="width:100%;margin-top:8px">📷 Ver el recorrido del sol con la cámara</button>
 
   <div class="stats">
     <div class="stat"><span>Azimut sol</span><b id="sAz">–</b></div>
@@ -127,6 +132,36 @@ input[type=range]{width:100%;accent-color:var(--sun);margin:8px 0 0}
 
 </main>
 
+<div id="ar" hidden>
+  <video id="arVideo" playsinline muted autoplay></video>
+  <canvas id="arCanvas"></canvas>
+  <div class="ar-top">
+    <button id="arClose" aria-label="Cerrar cámara">✕</button>
+    <div id="arInfo">Apunta el teléfono al cielo, en vertical</div>
+  </div>
+  <div class="ar-bottom">
+    <div class="ar-legend"><span style="--c:#ffd27a">Hoy</span><span style="--c:#ffffff">Solsticios</span><span style="--c:#b6e36b">Equinoccios</span></div>
+    <div class="ar-row"><span>Hora</span><input id="arTime" type="range" min="0" max="1439" step="1"><b id="arTimeL">–</b></div>
+    <div class="ar-row"><span>Ajuste</span><input id="arFov" type="range" min="35" max="90" step="1"><b id="arFovL">–</b></div>
+  </div>
+</div>
+
+<style>
+#ar{position:fixed;inset:0;z-index:50;background:#000;color:#fff}
+#ar[hidden]{display:none}
+#arVideo,#arCanvas{position:absolute;inset:0;width:100%;height:100%}
+#arVideo{object-fit:cover}
+.ar-top{position:absolute;left:0;right:0;top:0;padding:max(12px,env(safe-area-inset-top)) 12px 10px;display:flex;gap:10px;align-items:center;background:linear-gradient(rgba(0,0,0,.55),transparent)}
+#arClose{flex:0 0 auto;width:40px;height:40px;border-radius:20px;border:0;background:rgba(0,0,0,.5);color:#fff;font-size:18px;padding:0}
+#arInfo{font-size:13px;text-shadow:0 1px 3px #000}
+.ar-bottom{position:absolute;left:0;right:0;bottom:0;padding:10px 14px max(14px,env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(0,0,0,.65));font-size:12px}
+.ar-row{display:flex;align-items:center;gap:10px;margin-top:6px}
+.ar-row span{width:44px;opacity:.8}
+.ar-row input{flex:1;accent-color:#ffb23f}
+.ar-row b{width:64px;text-align:right;font-variant-numeric:tabular-nums}
+.ar-legend{display:flex;gap:14px;opacity:.9}
+.ar-legend span::before{content:'';display:inline-block;width:14px;height:3px;border-radius:2px;background:var(--c);margin-right:5px;vertical-align:middle}
+</style>
 <script>
 const RAD = Math.PI/180, DEG = 180/Math.PI, R = 165;
 const $ = id => document.getElementById(id);
@@ -247,7 +282,7 @@ function draw(){
   const sun = sunPos(sel, state.lat, state.lon);
 
   let s = `<g transform="rotate(${rot.toFixed(1)})">`;
-  s += `<circle r="${R}" fill="#121318" stroke="var(--line)" stroke-width="1.5"/>`;
+  s += `<circle r="${R}" fill="var(--dial)" stroke="var(--line)" stroke-width="1.5"/>`;
   for (const a of [30, 60]) s += `<circle r="${R*(90-a)/90}" fill="none" stroke="var(--line)" stroke-dasharray="2 4"/>`;
   for (let a = 0; a < 360; a += 10){
     const big = a % 90 === 0, r1 = R + (big ? 10 : a % 30 === 0 ? 6 : 3);
@@ -315,7 +350,7 @@ function draw(){
   }
   s += `</g>`;
   // personita parada en el centro: siempre derecha en la pantalla
-  s += `<g stroke="#0e0f13" stroke-width="0.9" fill="var(--fg)" transform="translate(0,5) scale(1.45)">
+  s += `<g stroke="var(--bg)" stroke-width="0.9" fill="var(--fg)" transform="translate(0,5) scale(1.45)">
     <circle cx="0" cy="-27" r="4.2"/>
     <path d="M-4.5,-22 h9 l1.8,9.5 h-2.6 l-1,-5.5 v13 h-3 v-8 h-0.4 v8 h-3 v-13 l-1,5.5 h-2.6 Z"/>
   </g>
@@ -625,6 +660,166 @@ syncMini(selectedDate());
 
 window.cityReady = true;
 syncCity();
+/* ---------- Colores claros / oscuros ---------- */
+function setTheme(t){
+  if (t === 'light') document.documentElement.dataset.theme = 'light'; else delete document.documentElement.dataset.theme;
+  $('btnTheme').textContent = t === 'light' ? '☾' : '☀︎';
+  $('btnTheme').setAttribute('aria-label', t === 'light' ? 'Cambiar a colores oscuros' : 'Cambiar a colores claros');
+  document.querySelector('meta[name=theme-color]').content = t === 'light' ? '#f3f0e8' : '#0e0f13';
+  store.set('bs.theme', t); draw();
+}
+$('btnTheme').onclick = () => setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+setTheme(store.get('bs.theme', 'dark'));
+
+/* ---------- Cámara: el recorrido del sol sobre la imagen ---------- */
+// Orientación del teléfono → hacia dónde mira la cámara trasera (azimut, altura) y cuánto está girado (roll).
+const ar = { on: false, stream: null, az: null, alt: 0, roll: 0, fov: store.get('bs.fov', 62), raf: 0, paths: null, key: '' };
+function camFromOrientation(e){
+  if (e.beta == null) return;
+  const b = e.beta*RAD, g = (e.gamma || 0)*RAD, al = (e.alpha || 0)*RAD;
+  // dirección de la cámara trasera (eje −z del teléfono) y del borde superior (eje +y) en el mundo.
+  // Un alpha relativo (iOS) solo desplaza el rumbo; no cambia la altura ni el giro.
+  const ca = Math.cos(al), sa = Math.sin(al);
+  const v0x = -Math.sin(g), v0y = Math.sin(b)*Math.cos(g), vz = -Math.cos(b)*Math.cos(g);
+  const u0x = 0, u0y = Math.cos(b), uz = Math.sin(b);
+  const vx = v0x*ca - v0y*sa, vy = v0x*sa + v0y*ca;
+  const ux = u0x*ca - u0y*sa, uy = u0x*sa + u0y*ca;
+  const alt = Math.asin(Math.max(-1, Math.min(1, vz)));
+  const A0 = Math.atan2(vx, vy);
+  // base de la cámara "derecha" (horizontal) y "arriba" en el mundo, para medir el giro del teléfono
+  const rx = Math.cos(A0), ry = -Math.sin(A0);
+  const upx = -Math.sin(alt)*Math.sin(A0), upy = -Math.sin(alt)*Math.cos(A0), upz = Math.cos(alt);
+  const roll = Math.atan2(ux*rx + uy*ry, ux*upx + uy*upy + uz*upz);
+  // azimut real: iOS da el rumbo de la brújula; Android, alpha absoluto
+  let az = null;
+  if (typeof e.webkitCompassHeading === 'number' && e.webkitCompassHeading >= 0) az = e.webkitCompassHeading;
+  else if (e.absolute && e.alpha != null) az = (A0*DEG + 360) % 360;
+  if (az == null) return;
+  az = (az + DECL + 360) % 360;
+  const k = 0.25, lerpAng = (o, n) => { if (o == null) return n; let d = n - o; if (d > 180) d -= 360; if (d < -180) d += 360; return (o + d*k + 360) % 360; };
+  ar.az = lerpAng(ar.az, az);
+  ar.alt = ar.alt + (alt*DEG - ar.alt)*k;
+  ar.roll = ar.roll + (roll - ar.roll)*k;
+}
+const arAbs = e => { ar.gotAbs = true; camFromOrientation(e); };
+const arRel = e => { if (!ar.gotAbs || typeof e.webkitCompassHeading === 'number') camFromOrientation(e); };
+
+function arPaths(){
+  const t = selectedDate(), key = t.toDateString() + state.lat + state.lon;
+  if (ar.key !== key){
+    ar.key = key;
+    ar.paths = curves().map(c => ({ c, pts: c.pts }));
+    // marcas de cada hora sobre el recorrido del día elegido
+    const today = ar.paths.find(p => p.c.today).c, hrs = [];
+    for (let h = 0; h < 24; h++){ const d = new Date(t); d.setHours(h, 0, 0, 0); const p = sunPos(d, state.lat, state.lon); if (p.alt > -2) hrs.push({ h, ...p }); }
+    ar.hours = hrs;
+  }
+  return ar.paths;
+}
+function arProject(az, alt, W, H){
+  const A = ar.az*RAD, E = ar.alt*RAD, a = az*RAD, e = alt*RAD;
+  const px = Math.sin(a)*Math.cos(e), py = Math.cos(a)*Math.cos(e), pz = Math.sin(e);
+  const fx = Math.sin(A)*Math.cos(E), fy = Math.cos(A)*Math.cos(E), fz = Math.sin(E);
+  const rx = Math.cos(A), ry = -Math.sin(A);
+  const ux = -Math.sin(E)*Math.sin(A), uy = -Math.sin(E)*Math.cos(A), uz = Math.cos(E);
+  const z = px*fx + py*fy + pz*fz; if (z <= 0.05) return null;
+  const x = (px*rx + py*ry)/z, y = (px*ux + py*uy + pz*uz)/z;
+  const F = (H/2)/Math.tan(ar.fov/2*RAD);
+  const c = Math.cos(ar.roll), s2 = Math.sin(ar.roll);
+  const sx = x*c - y*s2, sy = x*s2 + y*c;
+  return [W/2 + F*sx, H/2 - F*sy];
+}
+function arDraw(){
+  ar.raf = requestAnimationFrame(arDraw);
+  const cv = $('arCanvas'), dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (cv.width !== Math.round(W*dpr)){ cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr); }
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  if (ar.az == null){ $('arInfo').textContent = 'Esperando la brújula del teléfono… muévelo en forma de 8'; return; }
+  $('arInfo').textContent = `Miras a ${Math.round(ar.az)}° ${card(ar.az)} · ${Math.round(ar.alt)}° de altura`;
+  const line = (pts, color, w, dash) => {
+    g.strokeStyle = color; g.lineWidth = w; g.setLineDash(dash || []); g.beginPath();
+    let pen = false;
+    for (const p of pts){ const q = p.alt < -1 ? null : arProject(p.az, p.alt, W, H);
+      if (!q){ pen = false; continue; } pen ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); pen = true; }
+    g.stroke(); g.setLineDash([]);
+  };
+  g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 4;
+  // horizonte y puntos cardinales
+  const hz = []; for (let a = 0; a <= 360; a += 2) hz.push({ az: a, alt: 0 });
+  line(hz, 'rgba(255,255,255,.55)', 1.5, [6, 6]);
+  g.font = '600 14px -apple-system,system-ui,sans-serif'; g.textAlign = 'center';
+  ['N','NE','E','SE','S','SO','O','NO'].forEach((l, i) => { const q = arProject(i*45, 0, W, H);
+    if (q){ g.fillStyle = l === 'N' ? '#ff6b4a' : '#fff'; g.fillText(l, q[0], q[1] - 8); } });
+  // recorridos
+  for (const { c, pts } of arPaths()){
+    const col = c.today ? '#ffd27a' : c.sol ? '#ffffff' : '#b6e36b';
+    line(pts, col, c.today ? 4 : 2.5);
+    if (c.sol){ const top = pts.reduce((m, p) => p.alt > m.alt ? p : m); const q = arProject(top.az, top.alt, W, H);
+      if (q){ g.fillStyle = '#fff'; g.font = '600 12px -apple-system,system-ui,sans-serif'; g.fillText(`Solsticio ${fmtD(c.date)}`, q[0], q[1] - 10); } }
+  }
+  // horas sobre el recorrido del día
+  g.font = '600 12px -apple-system,system-ui,sans-serif';
+  for (const p of ar.hours){ const q = arProject(p.az, Math.max(p.alt, 0), W, H); if (!q) continue;
+    g.fillStyle = '#ffd27a'; g.beginPath(); g.arc(q[0], q[1], 4, 0, 7); g.fill();
+    g.fillStyle = '#fff'; g.fillText(`${(p.h % 12) || 12}${p.h < 12 ? 'am' : 'pm'}`, q[0], q[1] + 18); }
+  // sol a la hora elegida
+  const sun = sunPos(selectedDate(), state.lat, state.lon), q = arProject(sun.az, sun.alt, W, H);
+  const inside = q && q[0] > -10 && q[0] < W + 10 && q[1] > -10 && q[1] < H + 10;
+  if (inside){ g.fillStyle = '#ffb23f'; g.beginPath(); g.arc(q[0], q[1], 13, 0, 7); g.fill();
+               g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); }
+  else if (sun.alt > -1){ // flecha en el borde de la pantalla hacia donde está el sol
+    let dx, dy;
+    if (q){ dx = q[0] - W/2; dy = q[1] - H/2; }
+    else { let d = sun.az - ar.az; if (d > 180) d -= 360; if (d < -180) d += 360; dx = Math.sign(d) || 1; dy = (ar.alt - sun.alt)/90; }
+    const k = Math.min((W/2 - 34)/Math.abs(dx || 1e-6), (H/2 - 90)/Math.abs(dy || 1e-6));
+    const x = W/2 + dx*k, y = H/2 + dy*k, ang = Math.atan2(dy, dx);
+    g.save(); g.translate(x, y); g.rotate(ang);
+    g.fillStyle = '#ffb23f'; g.beginPath(); g.moveTo(22, 0); g.lineTo(-6, -8); g.lineTo(-1, 0); g.lineTo(-6, 8); g.closePath(); g.fill(); g.restore();
+    g.fillStyle = '#fff'; g.font = '700 12px -apple-system,system-ui,sans-serif'; g.fillText('sol', x - Math.cos(ang)*26, y - Math.sin(ang)*26 + 4);
+  }
+  // centro de la cámara
+  g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 1.5;
+  g.beginPath(); g.moveTo(W/2 - 10, H/2); g.lineTo(W/2 + 10, H/2); g.moveTo(W/2, H/2 - 10); g.lineTo(W/2, H/2 + 10); g.stroke();
+  g.shadowBlur = 0;
+}
+function arSync(){
+  const sel = selectedDate();
+  $('arTime').value = sel.getHours()*60 + sel.getMinutes();
+  $('arTimeL').textContent = fmtT(sel);
+  $('arFov').value = ar.fov; $('arFovL').textContent = ar.fov + '°';
+}
+$('arTime').addEventListener('input', e => { $('slider').value = e.target.value; $('slider').dispatchEvent(new Event('input')); arSync(); });
+$('arFov').addEventListener('input', e => { ar.fov = +e.target.value; store.set('bs.fov', ar.fov); arSync(); });
+async function arOpen(){
+  try {
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function'){
+      const r = await DeviceOrientationEvent.requestPermission();
+      if (r !== 'granted'){ $('msg').textContent = 'Sin permiso de movimiento: la cámara no puede saber hacia dónde miras.'; return; }
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ $('msg').textContent = 'Este navegador no permite usar la cámara.'; return; }
+    ar.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+  } catch(err){
+    $('msg').innerHTML = err && err.name === 'NotAllowedError'
+      ? 'El teléfono no dio permiso para la cámara. En Safari: <b>aA</b> → Configuración del sitio web → <b>Cámara → Permitir</b>.'
+      : 'No se pudo abrir la cámara.';
+    return;
+  }
+  $('arVideo').srcObject = ar.stream; $('ar').hidden = false; ar.on = true; ar.az = null; ar.gotAbs = false; ar.key = '';
+  window.addEventListener('deviceorientationabsolute', arAbs);
+  window.addEventListener('deviceorientation', arRel);
+  arSync(); arDraw();
+}
+function arClose(){
+  ar.on = false; cancelAnimationFrame(ar.raf);
+  window.removeEventListener('deviceorientationabsolute', arAbs);
+  window.removeEventListener('deviceorientation', arRel);
+  if (ar.stream) ar.stream.getTracks().forEach(t => t.stop());
+  ar.stream = null; $('arVideo').srcObject = null; $('ar').hidden = true;
+}
+$('btnCam').onclick = arOpen;
+$('arClose').onclick = arClose;
+document.addEventListener('visibilitychange', () => { if (document.hidden && ar.on) arClose(); });
+
 setInterval(() => { if (state.live) draw(); }, 30000);
 </script>
 </body>
